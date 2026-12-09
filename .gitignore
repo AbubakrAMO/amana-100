@@ -8,3 +8,4 @@ Thumbs.db
 # campaign data, never publish
 supabase/seed.sql
 supabase/setup.sql
+supabase/push-setup.sql

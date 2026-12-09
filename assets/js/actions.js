@@ -19,6 +19,12 @@ function apply(d) {
     S.threads = d.threads || {};
     S.lastActivity = S.activity[0]?.at || '';
     if (d.me) { S.me = d.me; setSession(S.token, d.me); }
+    const before = S.unread;
+    S.unread = d.unread ?? 0;
+    S.announcements = d.announcements || [];
+    S.pushOn = !!d.pushOn;
+    S.pushKey = d.pushKey || '';
+    if (S.unread !== before) document.dispatchEvent(new CustomEvent('a100:unread', { detail: { before, now: S.unread } }));
   } else {
     S.activity = [];
     S.lastActivity = d.lastActivity || '';
@@ -76,7 +82,10 @@ export async function login(name, password) {
 }
 
 export function logout(expired = false) {
+  const name = S.me?.name || '';
+  const token = S.token;
   setSession('', null);
+  document.dispatchEvent(new CustomEvent('a100:logout', { detail: { name, token, expired } }));
   S.scope = 'none';
   S.activity = [];
   closeDrawer();
@@ -113,7 +122,10 @@ export async function changePassword({ forced = false, old = '' } = {}) {
 export async function saveTask(id, patch, { force = false, quiet = false } = {}) {
   const t = S.tasks.find((x) => x.id === id);
   if (!t) return false;
-  const keys = Object.keys(patch).filter((k) => String(patch[k] ?? '') !== String(t[k] ?? ''));
+  const differs = (k) => (typeof patch[k] === 'object' && patch[k] !== null
+    ? JSON.stringify(patch[k]) !== JSON.stringify(t[k] ?? [])
+    : String(patch[k] ?? '') !== String(t[k] ?? ''));
+  const keys = Object.keys(patch).filter(differs);
   if (!keys.length) return true;
   const clean = Object.fromEntries(keys.map((k) => [k, patch[k]]));
   const base = Object.fromEntries(keys.map((k) => [k, t[k] ?? '']));
@@ -127,7 +139,7 @@ export async function saveTask(id, patch, { force = false, quiet = false } = {})
       Object.assign(t, r.task);
       hooks.rerender({ soft: true });
       setSync(MODE === 'demo' ? 'demo' : 'ok');
-      const LBL = { status: 'الحالة', title: 'المهمة', due: 'موعد التسليم', publish: 'موعد النشر', notes: 'الملاحظات', assignee: 'المسؤول', priority: 'الأولوية', phase: 'المرحلة', needs: 'يحتاج إلى' };
+      const LBL = { status: 'الحالة', title: 'المهمة', due: 'موعد التسليم', publish: 'موعد النشر', notes: 'الملاحظات', assignee: 'المسؤول', priority: 'الأولوية', phase: 'المرحلة', needs: 'يحتاج إلى', link: 'رابط التسليم', flag: 'التعثّر', supNote: 'ملاحظات المشرف', with: 'المشاركون' };
       const rows = r.fields.map((k) => `<tr><th>${LBL[k] || k}</th><td>${esc(r.task[k] || '—')}</td><td>${esc(clean[k] || '—')}</td></tr>`).join('');
       const pick = await modal({
         title: 'تعديل متزامن',

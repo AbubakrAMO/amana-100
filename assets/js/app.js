@@ -1,25 +1,38 @@
 import { CONFIG } from './config.js';
 import { S, hooks, isSup, canEdit } from './state.js';
 import { MODE, BACKEND, ON_SHEET, resetDemo } from './api.js';
-import { $, $$, esc, nextStatus } from './util.js';
+import { $, esc, nextStatus } from './util.js';
 import { icon } from './icons.js';
 import { closeDrawer, paintSync, setSync, toast } from './ui.js';
 import { refresh, poll, logout, changePassword, saveTask } from './actions.js';
 import * as fx from './fx.js';
+import { initNotify, setTitle, liveUp, onSessionChange, announce } from './notify.js';
+import { initPalette, openPalette } from './palette.js';
+import { burstFrom } from './celebrate.js';
 import { home } from './views/home.js';
 import { tasks } from './views/tasks.js';
 import { me, person, team, calendar, approvals, admin, loginView } from './views/pages.js';
+import { notesView, quickNote } from './views/notes.js';
+import { timeline } from './views/timeline.js';
+import { reports, exportCSV, exportICS } from './views/reports.js';
+import { present } from './views/present.js';
+import { remind } from './views/remind.js';
+import { settings } from './views/settings.js';
 import { openTask, newTask } from './views/editor.js';
 
-const ROUTES = { '': home, tasks, me, p: person, team, calendar, approvals, admin, login: loginView };
+const ROUTES = {
+  '': home, tasks, me, p: person, team, calendar, approvals, admin, login: loginView,
+  notes: notesView, timeline, reports, present, remind, settings,
+};
 const NAV = [
   { r: '', label: 'الرئيسية', ico: 'home' },
   { r: 'tasks', label: 'المهام', ico: 'board', priv: true },
   { r: 'me', label: 'مهامي', ico: 'target', priv: true },
-  { r: 'team', label: 'الفريق', ico: 'users' },
   { r: 'calendar', label: 'التقويم', ico: 'calendar', priv: true },
+  { r: 'timeline', label: 'الخط الزمني', ico: 'gantt', priv: true },
+  { r: 'reports', label: 'التقارير', ico: 'chart', priv: true },
   { r: 'approvals', label: 'الاعتمادات', ico: 'flag', priv: true },
-  { r: 'admin', label: 'الإدارة', ico: 'key', sup: true },
+  { r: 'team', label: 'الفريق', ico: 'users' },
 ];
 
 let current = null; // { r, arg, view, el }
@@ -27,19 +40,41 @@ let current = null; // { r, arg, view, el }
 function parse() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
   const [r = '', ...rest] = h.split('/');
-  return { r: ROUTES[r] ? r : '', arg: rest.join('/') };
+  return { r: ROUTES[r] ? r : '', arg: rest.join('/'), raw: r };
 }
+
+/** #/t/B5 (links in notifications, WhatsApp and the palette) opens that task over the current page */
+let pendingTask = '';
+function openWhenReady(id) {
+  if (S.scope === 'full' && S.tasks.length) {
+    if (S.tasks.some((t) => t.id === id)) openTask(id); else toast(`المهمة ${id} غير موجودة`, 'err');
+    return;
+  }
+  pendingTask = id;
+}
+document.addEventListener('a100:synced', () => {
+  if (pendingTask && S.scope === 'full') { const id = pendingTask; pendingTask = ''; setTimeout(() => openWhenReady(id), 60); }
+});
 
 /** full page render (route change) */
 function go() {
-  const { r, arg } = parse();
-  let view = ROUTES[r];
+  const { r, arg, raw } = parse();
+  if (raw === 't' && arg) {
+    if (!S.token) { sessionStorage.setItem('a100.next', location.hash); location.replace('#/login'); return; }
+    const back = current ? `#/${current.r}${current.arg ? `/${current.arg}` : ''}` : '#/me';
+    history.replaceState(null, '', back);
+    if (!current) go();
+    openWhenReady(arg);
+    return;
+  }
+  const view = ROUTES[r];
   if (view.private && !S.token) {
     sessionStorage.setItem('a100.next', location.hash);
     location.replace('#/login');
     return;
   }
   if (view.supervisor && !isSup() && S.scope === 'full') { location.replace('#/'); return; }
+  if (!view.bare) sessionStorage.setItem('a100.back', location.hash || '#/');
   closeDrawer();
   fx.transition(() => {
     current?.view.unmount?.();
@@ -48,11 +83,12 @@ function go() {
     el.className = `page page-${r || 'home'}`;
     el.innerHTML = placeholder ? loading() : view.render(arg);
     $('#view').replaceChildren(el);
+    document.body.classList.toggle('bare', !!view.bare);
     current = { r, arg, view, el, placeholder };
     if (!placeholder) view.mount?.(el, arg);
     fx.enhance(el);
-    window.scrollTo({ top: 0 });
-    document.title = `${view.title} | ${CONFIG.SITE_NAME}`;
+    if (!view.bare) window.scrollTo({ top: 0 });
+    setTitle(`${view.title} | ${CONFIG.SITE_NAME}`);
     paintHeader();
   });
 }
@@ -92,19 +128,28 @@ hooks.refresh = refresh;
 function paintHeader() {
   const { r } = parse();
   const logged = !!S.token;
-  $('#nav').innerHTML = NAV.filter((n) => (!n.priv || logged) && (!n.sup || isSup()))
+  const sup = isSup();
+  $('#nav').innerHTML = NAV.filter((n) => (!n.priv || logged) && (!n.sup || sup))
     .map((n) => `<a href="#/${n.r}" class="${n.r === r || (n.r === 'team' && r === 'p') ? 'on' : ''}">${icon(n.ico)}<span>${n.label}</span></a>`).join('');
   $('#account').innerHTML = logged && S.me
     ? `<button class="acct" data-menu aria-haspopup="true">${icon('user')}<span>${esc(S.me.name)}</span></button>
        <div class="menu" hidden>
          <p><b>${esc(S.me.name)}</b><small>${esc(S.me.title || '')} · ${S.me.role === 'supervisor' ? 'مشرف' : S.me.role === 'client' ? 'عميل' : 'عضو'}</small></p>
          <a href="#/me">${icon('target')}مهامي</a>
+         <a href="#/notes">${icon('note')}ملاحظاتي الخاصة</a>
+         ${sup ? `<a href="#/remind">${icon('wa')}المتابعة والتذكير</a>` : ''}
+         <a href="#/present">${icon('screen')}وضع العرض للأمانة</a>
+         <a href="app.html">${icon('phone')}تطبيق الجوال</a>
+         <a href="#/settings">${icon('sliders')}الإعدادات والإشعارات</a>
+         ${sup ? `<a href="#/admin">${icon('key')}الإدارة والصلاحيات</a>` : ''}
+         <button data-palette>${icon('search')}البحث السريع<kbd>Ctrl K</kbd></button>
          <button data-pw>${icon('key')}تغيير كلمة المرور</button>
-         ${ON_SHEET && isSup() ? `<a href="${CONFIG.SHEET_URL}" target="_blank" rel="noopener">${icon('sheet')}فتح الشيت</a>` : ''}
+         ${ON_SHEET && sup ? `<a href="${CONFIG.SHEET_URL}" target="_blank" rel="noopener">${icon('sheet')}فتح الشيت</a>` : ''}
          ${MODE === 'demo' ? `<button data-reset-demo>${icon('sync')}إعادة بيانات المعاينة</button>` : ''}
          <button data-logout>${icon('logout')}تسجيل الخروج</button>
        </div>`
     : `<a class="btn primary sm shine login-btn" href="#/login" aria-label="دخول الفريق">${icon('lock')}<span>دخول الفريق</span></a>`;
+  $('[data-palette-btn]')?.toggleAttribute('hidden', !logged);
 }
 
 /* ---------- global clicks ---------- */
@@ -115,11 +160,7 @@ document.addEventListener('click', (e) => {
   const adv = t.closest('[data-advance]');
   if (adv) {
     e.stopPropagation();
-    const task = S.tasks.find((x) => x.id === adv.dataset.advance);
-    if (task && canEdit(task)) {
-      const nxt = nextStatus(task.status);
-      if (nxt !== task.status) saveTask(task.id, { status: nxt }); else toast('المهمة منجزة بالفعل', 'info');
-    }
+    advance(adv.dataset.advance, adv);
     return;
   }
   const nw = t.closest('[data-new]');
@@ -133,20 +174,43 @@ document.addEventListener('click', (e) => {
   const menu = $('#account .menu');
   if (menuBtn && menu) { menu.hidden = !menu.hidden; return; }
   if (menu && !t.closest('.menu')) menu.hidden = true;
-  if (t.closest('[data-logout]')) { logout(); return; }
+  if (menu && t.closest('.menu a')) menu.hidden = true;
+  if (t.closest('[data-palette],[data-palette-btn]')) { if (menu) menu.hidden = true; openPalette(); return; }
+  if (t.closest('[data-logout]')) { logout(); onSessionChange(); return; }
   if (t.closest('[data-pw]')) { changePassword(); return; }
   if (t.closest('[data-reset-demo]')) { resetDemo(); location.reload(); return; }
   if (t.closest('[data-theme-toggle]')) toggleTheme();
 });
+
+/** one-click «next status», with a gold burst on done and an undo */
+async function advance(id, el) {
+  const task = S.tasks.find((x) => x.id === id);
+  if (!task || !canEdit(task)) return;
+  const nxt = nextStatus(task.status);
+  if (nxt === task.status) { toast('المهمة منجزة بالفعل', 'info'); return; }
+  const prev = task.status;
+  if (nxt === 'منجزة') burstFrom(el);
+  const ok = await saveTask(task.id, { status: nxt }, { quiet: true });
+  if (ok) {
+    toast(`${task.id}: ${nxt}${nxt === 'منجزة' ? ' 🎉' : ''}`, nxt === 'منجزة' ? 'gold' : 'ok', 5000,
+      { label: 'تراجع', run: () => saveTask(task.id, { status: prev }, { quiet: true }) });
+  }
+}
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeDrawer(); const m = $('#account .menu'); if (m) m.hidden = true; }
   if (e.key === 'Enter' && e.target.matches('[data-open]')) e.target.click();
-  if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) {
+  if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.querySelector('dialog[open]')) {
     const s = $('.toolbar input[type=search]');
     if (s) { e.preventDefault(); s.focus(); }
   }
 });
 document.addEventListener('redraw', () => soft());
+document.addEventListener('a100:new', () => { if (S.scope === 'full') newTask({}); });
+document.addEventListener('a100:note', (e) => { if (S.scope === 'full') quickNote(e.detail || {}); });
+document.addEventListener('a100:announce', () => announce());
+document.addEventListener('a100:ics', () => exportICS(true));
+document.addEventListener('a100:csv', () => exportCSV());
 
 /* ---------- theme ---------- */
 function toggleTheme() {
@@ -183,14 +247,24 @@ function boot() {
   paintTheme();
   paintHeader();
   fx.initPointer();
+  initPalette();
+  if (BACKEND === 'supabase') initNotify();
   setSync(MODE === 'unset' ? 'offline' : 'idle');
   window.addEventListener('hashchange', go);
   go();
   if (MODE !== 'unset') refresh();
-  setInterval(poll, BACKEND === 'supabase' ? 6000 : CONFIG.POLL_MS);
+  // with the live socket up, changes arrive instantly and polling is only the safety net
+  let lastPoll = Date.now();
+  setInterval(() => {
+    const every = BACKEND === 'supabase' ? (liveUp() ? 30000 : 6000) : CONFIG.POLL_MS;
+    if (Date.now() - lastPoll >= every - 200) { lastPoll = Date.now(); poll(); }
+  }, 2000);
   setInterval(paintSync, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   window.addEventListener('focus', () => poll());
+  window.addEventListener('online', () => refresh());
   window.addEventListener('scroll', () => document.documentElement.classList.toggle('scrolled', window.scrollY > 8), { passive: true });
+  document.addEventListener('a100:synced', () => paintHeader());
+  document.addEventListener('a100:theme', paintTheme);
 }
 boot();

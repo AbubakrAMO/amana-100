@@ -1,14 +1,44 @@
 import { S, canEdit, isSup, canAdd, withList, markSeen } from '../state.js';
-import { esc, phaseMeta, fmtDate, relDue, isLate, linkify, timeAgo, STATUS, statusKey, today } from '../util.js';
+import { esc, phaseMeta, fmtDate, relDue, isLate, linkify, timeAgo, STATUS, today } from '../util.js';
 import { icon } from '../icons.js';
-import { openDrawer, closeDrawer, confirmBox, describeActivity } from '../ui.js';
-import { saveTask, createTask, removeTask, loadThread, sendMessage } from '../actions.js';
+import { openDrawer, closeDrawer, confirmBox, describeActivity, modal, toast } from '../ui.js';
+import { saveTask, createTask, removeTask, loadThread, sendMessage, adminCall } from '../actions.js';
 import { roleBadge, memberTitle } from './common.js';
+import { burstFrom } from '../celebrate.js';
+import { openWA, taskMessage, shareText, taskURL } from '../wa.js';
+import { buildICS, tasksToEvents, saveFile } from '../ics.js';
 
 const opts = (list, cur) => list.map((v) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
 const phases = () => (S.lists.phase?.length ? S.lists.phase : [...new Set(S.tasks.map((t) => t.phase))]);
 const priorities = () => (S.lists.priority?.length ? S.lists.priority : ['1 - حرجة', '2 - مهمة', '3 - مقترحة']);
 const people = () => S.team.map((m) => m.name);
+const first = (n) => String(n || '').split(' ')[0];
+
+/** ready-made checklists by kind of work */
+export const TEMPLATES = {
+  'فيديو': ['السكربت', 'اعتماد السكربت', 'التصوير', 'المونتاج الأولي', 'الصوت والترجمة', 'مراجعة المشرف', 'النسخة النهائية بالمقاسات'],
+  'تصميم': ['الفكرة والمراجع', 'المسودة الأولى', 'ملاحظات المشرف', 'التعديلات', 'المقاسات للمنصات', 'التسليم في المجلد'],
+  'محتوى': ['البحث والمصادر', 'المسودة', 'التدقيق اللغوي', 'اعتماد المشرف', 'الجدولة للنشر'],
+  'تصوير': ['التنسيق والتصاريح', 'قائمة اللقطات', 'التصوير', 'فرز الصور', 'المعالجة', 'الرفع للمجلد'],
+  'سوشيال': ['النص والوسوم', 'التصميم المرافق', 'الاعتماد', 'الجدولة', 'متابعة التفاعل'],
+  'فعالية': ['الحجز والتصاريح', 'الموردون', 'البروفة', 'التنفيذ', 'التوثيق'],
+};
+const QUICK = ['تم ✅', 'جارٍ العمل عليها ⏳', 'أحتاج توضيحاً ❓', 'سلّمتها للمراجعة 📤', 'شكراً 🙏'];
+
+/* phones are visible to supervisors only (from the admin list) */
+let phoneCache = null;
+let phoneAt = 0;
+export async function phones() {
+  if (!isSup()) return {};
+  if (phoneCache && Date.now() - phoneAt < 60000) return phoneCache;
+  try {
+    const r = await adminCall('users');
+    phoneCache = Object.fromEntries(r.users.map((u) => [u.name, u.phone || '']));
+    phoneAt = Date.now();
+  } catch { phoneCache ||= {}; }
+  return phoneCache;
+}
+export const forgetPhones = () => { phoneCache = null; };
 
 /** ملاحظة المشرف: يكتبها المشرف، ويقرأها الموظف في أعلى المهمة */
 function supNoteBlock(t, sup) {
@@ -25,12 +55,88 @@ function withBlock(t, sup) {
   }
   return cur.length ? `<div class="field"><span>مشاركون في المهمة</span><div class="ro">${cur.map((n) => `<span class="chip ro-chip">${esc(n)}</span>`).join('')}</div></div>` : '';
 }
-/** محادثة المهمة: بين أصحابها والمشرفين */
+
+/* ------------------------------------------------------------------ checklist */
+function ckBody(t, can) {
+  const list = Array.isArray(t.checklist) ? t.checklist : [];
+  const done = list.filter((x) => x.d).length;
+  const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+  return `<h4>${icon('checklist')}قائمة التحقق ${list.length ? `<small>${done}/${list.length}</small>` : ''}
+      ${list.length ? `<span class="ck-bar" role="img" aria-label="${pct}٪"><i style="width:${pct}%"></i></span>` : ''}</h4>
+    ${list.length ? `<ol class="ck-list">${list.map((x, i) => `<li class="${x.d ? 'done' : ''}">
+        <label><input type="checkbox" data-ck-tick="${i}"${x.d ? ' checked' : ''}${can ? '' : ' disabled'}><span>${esc(x.t)}</span></label>
+        ${can ? `<button type="button" class="ck-x" data-ck-del="${i}" aria-label="حذف البند">${icon('x')}</button>` : ''}
+      </li>`).join('')}</ol>` : `<p class="muted small">${can ? 'قسّم المهمة إلى خطوات صغيرة، أو اختر قالباً جاهزاً.' : 'لا توجد خطوات.'}</p>`}
+    ${can ? `<div class="ck-add">
+        <input data-ck-new maxlength="200" placeholder="أضف خطوة ثم Enter…" aria-label="خطوة جديدة">
+        <button type="button" class="btn ghost sm" data-ck-add>${icon('plus')}إضافة</button>
+        <select data-ck-tpl aria-label="قالب جاهز"><option value="">قالب جاهز…</option>${Object.keys(TEMPLATES).map((k) => `<option>${k}</option>`).join('')}</select>
+      </div>` : ''}`;
+}
+function wireChecklist(panel, t) {
+  const box = panel.querySelector('[data-ck]');
+  if (!box) return;
+  const paint = () => { box.innerHTML = ckBody(t, canEdit(t)); };
+  const save = async (list, el) => {
+    const before = (t.checklist || []).filter((x) => x.d).length;
+    const ok = await saveTask(t.id, { checklist: list }, { quiet: true });
+    paint();
+    if (!ok) return;
+    const allDone = list.length && list.every((x) => x.d);
+    if (allDone && list.filter((x) => x.d).length > before && t.status !== 'منجزة') {
+      burstFrom(el, { count: 40, power: 0.7 });
+      const next = isSup() ? 'منجزة' : 'مراجعة واعتماد';
+      if (t.status !== next) toast('اكتملت كل الخطوات 👏', 'gold', 7000, { label: next === 'منجزة' ? 'اعتبرها منجزة' : 'سلّمها للمراجعة', run: () => setStatus(t, next, panel) });
+    }
+  };
+  box.addEventListener('change', (e) => {
+    const tick = e.target.closest('[data-ck-tick]');
+    if (tick) {
+      const list = (t.checklist || []).map((x, i) => (i === +tick.dataset.ckTick ? { ...x, d: tick.checked } : x));
+      save(list, tick);
+    }
+    const tpl = e.target.closest('[data-ck-tpl]');
+    if (tpl?.value) {
+      const have = new Set((t.checklist || []).map((x) => x.t));
+      save([...(t.checklist || []), ...TEMPLATES[tpl.value].filter((x) => !have.has(x)).map((x) => ({ t: x, d: false }))].slice(0, 40), tpl);
+    }
+  });
+  const add = () => {
+    const inp = box.querySelector('[data-ck-new]');
+    const v = inp.value.trim();
+    if (!v) { inp.focus(); return; }
+    save([...(t.checklist || []), { t: v, d: false }].slice(0, 40), inp).then(() => box.querySelector('[data-ck-new]')?.focus());
+  };
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-ck-add]')) add();
+    const del = e.target.closest('[data-ck-del]');
+    if (del) save((t.checklist || []).filter((_, i) => i !== +del.dataset.ckDel), del);
+  });
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('[data-ck-new]') && !e.isComposing) { e.preventDefault(); add(); }
+  });
+}
+
+/* ------------------------------------------------------------------ chat */
+const MENTION_RX = () => {
+  const names = S.team.map((m) => m.name).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return names.length ? new RegExp(`@(${names.join('|')})`, 'g') : null;
+};
+const msgHTML = (text) => {
+  const rx = MENTION_RX();
+  const h = linkify(text);
+  return rx ? h.replace(rx, (m, n) => `<b class="mention${n === S.me?.name ? ' me' : ''}">@${n}</b>`) : h;
+};
 function chatBlock(t, can) {
   return `<section class="chat" data-chat="${esc(t.id)}">
     <h4>${icon('chat')}محادثة المهمة <small data-chat-n></small></h4>
     <ol class="chat-list" aria-live="polite"><li class="chat-empty">جارٍ التحميل…</li></ol>
-    ${can ? `<div class="chat-in"><textarea rows="2" maxlength="1500" placeholder="اكتب رسالة…" title="Enter للإرسال · Shift+Enter لسطر جديد" data-chat-text></textarea><button type="button" class="btn primary sm" data-chat-send>${icon('send')}إرسال</button></div>`
+    ${can ? `<div class="chat-in">
+        <div class="mention-pop" hidden role="listbox"></div>
+        <textarea rows="2" maxlength="1500" placeholder="اكتب رسالة… واستخدم @ لذكر زميل" title="Enter للإرسال · Shift+Enter لسطر جديد" data-chat-text></textarea>
+        <button type="button" class="btn primary sm" data-chat-send>${icon('send')}إرسال</button>
+      </div>
+      <div class="quick">${QUICK.map((q) => `<button type="button" class="qchip" data-quick="${esc(q)}">${esc(q)}</button>`).join('')}${S.team.filter((m) => m.role === 'supervisor' && m.name !== S.me?.name).slice(0, 4).map((m) => `<button type="button" class="qchip at" data-quick="@${esc(m.name)} ">@${esc(first(m.name))}</button>`).join('')}</div>`
       : `<p class="ro-note">${icon('lock')}الكتابة لأصحاب المهمة والمشرفين.</p>`}
   </section>`;
 }
@@ -38,9 +144,48 @@ function paintChat(box, list) {
   const ol = box.querySelector('.chat-list');
   const n = box.querySelector('[data-chat-n]');
   if (n) n.textContent = list.length ? `(${list.length})` : '';
-  ol.innerHTML = list.length ? list.map((m) => `<li class="${m.by === S.me?.name ? 'mine' : ''}${S.team.find((x) => x.name === m.by)?.role === 'supervisor' ? ' sup' : ''}"><b>${esc(m.by)}</b><p>${linkify(m.text)}</p><small>${timeAgo(m.at)}</small></li>`).join('')
+  ol.innerHTML = list.length ? list.map((m) => `<li class="${m.by === S.me?.name ? 'mine' : ''}${S.team.find((x) => x.name === m.by)?.role === 'supervisor' ? ' sup' : ''}"><b>${esc(m.by)}</b><p>${msgHTML(m.text)}</p><small>${timeAgo(m.at)}</small></li>`).join('')
     : '<li class="chat-empty">لا رسائل بعد. ابدأ المحادثة.</li>';
   ol.scrollTop = ol.scrollHeight;
+}
+function wireMentions(box, ta) {
+  const pop = box.querySelector('.mention-pop');
+  let sel = 0;
+  let hits = [];
+  const query = () => {
+    const before = ta.value.slice(0, ta.selectionStart);
+    const m = before.match(/(^|\s)@([^\s@]{0,20})$/);
+    return m ? m[2] : null;
+  };
+  const close = () => { pop.hidden = true; hits = []; };
+  const paint = () => {
+    pop.innerHTML = hits.map((n, i) => `<button type="button" role="option" class="${i === sel ? 'on' : ''}" data-pick="${esc(n)}">${roleBadge(memberTitle(n), 'xs')}${esc(n)}</button>`).join('');
+    pop.hidden = !hits.length;
+  };
+  const pick = (name) => {
+    const pos = ta.selectionStart;
+    const before = ta.value.slice(0, pos).replace(/@([^\s@]{0,20})$/, `@${name} `);
+    ta.value = before + ta.value.slice(pos);
+    ta.selectionStart = ta.selectionEnd = before.length;
+    ta.focus();
+    close();
+  };
+  ta.addEventListener('input', () => {
+    const q = query();
+    if (q == null) { close(); return; }
+    hits = S.team.map((m) => m.name).filter((n) => n !== S.me?.name && (n.startsWith(q) || n.includes(q))).slice(0, 6);
+    sel = 0;
+    paint();
+  });
+  ta.addEventListener('keydown', (e) => {
+    if (pop.hidden) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % hits.length; paint(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + hits.length) % hits.length; paint(); }
+    else if ((e.key === 'Enter' || e.key === 'Tab') && hits[sel]) { e.preventDefault(); e.stopImmediatePropagation(); pick(hits[sel]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+  });
+  pop.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-pick]'); if (b) { e.preventDefault(); pick(b.dataset.pick); } });
+  ta.addEventListener('blur', () => setTimeout(close, 150));
 }
 function wireChat(panel, t) {
   const box = panel.querySelector('[data-chat]');
@@ -57,6 +202,7 @@ function wireChat(panel, t) {
   const ta = box.querySelector('[data-chat-text]');
   const btn = box.querySelector('[data-chat-send]');
   if (!ta) return;
+  wireMentions(box, ta);
   const send = async () => {
     const text = ta.value.trim();
     if (!text) { ta.focus(); return; }
@@ -66,9 +212,68 @@ function wireChat(panel, t) {
     if (list) { ta.value = ''; paintChat(box, list); markSeen(t.id, list[list.length - 1]?.at); }
   };
   btn.addEventListener('click', send);
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); send(); } });
+  box.querySelector('.quick')?.addEventListener('click', (e) => {
+    const q = e.target.closest('[data-quick]');
+    if (!q) return;
+    const v = q.dataset.quick;
+    ta.value = ta.value ? `${ta.value.replace(/\s*$/, ' ')}${v}` : v;
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = ta.value.length;
+  });
 }
 
+/* ------------------------------------------------------------------ status helpers */
+async function askLink(t) {
+  return modal({
+    title: 'تسليم للمراجعة',
+    body: `<p class="muted">أرفق رابط الملف أو المجلد ليفتحه المشرف مباشرة (اختياري).</p>
+      <label class="field"><span>رابط التسليم</span><input type="url" name="link" dir="ltr" placeholder="https://drive.google.com/…" value="${esc(t.link || '')}"></label>`,
+    actions: [
+      { label: 'سلّم للمراجعة', primary: true, validate: (f) => (!f.link.value.trim() || /^https?:\/\//i.test(f.link.value.trim()) ? '' : 'الرابط يجب أن يبدأ بـ https://'), value: (f) => ({ link: f.link.value.trim() }) },
+      { label: 'إلغاء', value: null },
+    ],
+  });
+}
+async function setStatus(t, status, panel, el) {
+  const prev = t.status;
+  const patch = { status };
+  if (status === 'مراجعة واعتماد' && !isSup() && !t.link) {
+    const r = await askLink(t);
+    if (!r) { repaintStatus(panel, t); return false; }
+    if (r.link) patch.link = r.link;
+  }
+  if (status === 'منجزة') burstFrom(el || panel?.querySelector('.seg'));
+  const ok = await saveTask(t.id, patch, { quiet: true });
+  repaintStatus(panel, t);
+  if (ok) {
+    toast(`${t.id}: ${status}${status === 'منجزة' ? ' 🎉' : ''}`, status === 'منجزة' ? 'gold' : 'ok', 5000, { label: 'تراجع', run: () => saveTask(t.id, { status: prev }, { quiet: true }).then(() => repaintStatus(panel, t)) });
+  }
+  return ok;
+}
+function reviewBar(t) {
+  if (!isSup() || t.status !== 'مراجعة واعتماد') return '';
+  return `<div class="review-bar">
+    <span>${icon('eye')}<b>بانتظار اعتمادك</b>${t.link ? ` · <a href="${esc(t.link)}" target="_blank" rel="noopener">${icon('external')}افتح التسليم</a>` : ''}</span>
+    <div><button type="button" class="btn primary sm" data-approve>${icon('check')}اعتماد</button><button type="button" class="btn ghost sm" data-return>${icon('undo')}طلب تعديل</button></div>
+  </div>`;
+}
+function flagBox(t, can) {
+  if (!t.flag) return '';
+  return `<div class="flag-box" role="alert">${icon('alert')}<div><b>متعثّرة</b><p>${linkify(t.flag)}</p></div>${can ? `<button type="button" class="btn ghost sm" data-unflag>${icon('check')}تم الحل</button>` : ''}</div>`;
+}
+function repaintStatus(panel, t) {
+  if (!panel?.isConnected) return;
+  panel.querySelectorAll('input[name=status]').forEach((r) => { r.checked = r.value === t.status; });
+  const rb = panel.querySelector('[data-review]');
+  if (rb) rb.innerHTML = reviewBar(t);
+  const fb = panel.querySelector('[data-flag]');
+  if (fb) fb.innerHTML = flagBox(t, canEdit(t));
+  const fl = panel.querySelector('[data-flag-btn]');
+  if (fl) fl.hidden = !!t.flag;
+}
+
+/* ------------------------------------------------------------------ the drawer */
 /** open the side panel for one task (read-only unless the user may edit it) */
 export function openTask(id) {
   const t = S.tasks.find((x) => x.id === id);
@@ -81,11 +286,20 @@ export function openTask(id) {
     <form class="editor" data-task="${esc(t.id)}" style="--c:${p.color}">
       <header class="ed-head">
         <div><span class="tid">${esc(t.id)}</span><span class="phase-chip" style="--c:${p.color}">${esc(p.short)}</span>${isLate(t) ? '<span class="late-tag">متأخرة</span>' : ''}</div>
-        <button type="button" class="icon-btn" data-close aria-label="إغلاق">${icon('x')}</button>
+        <div class="ed-tools">
+          ${sup ? `<button type="button" class="icon-btn" data-wa title="ذكّر ${esc(first(t.assignee))} على واتساب" aria-label="تذكير على واتساب">${icon('wa')}</button>`
+            : `<button type="button" class="icon-btn" data-share title="شارك المهمة" aria-label="مشاركة المهمة">${icon('share')}</button>`}
+          ${S.me ? `<button type="button" class="icon-btn" data-to-note title="أضف ملاحظة خاصة عن هذه المهمة" aria-label="ملاحظة خاصة">${icon('note')}</button>` : ''}
+          <button type="button" class="icon-btn" data-to-cal title="أضف موعدها إلى التقويم" aria-label="أضف إلى التقويم">${icon('calendar')}</button>
+          <button type="button" class="icon-btn" data-copy-link title="انسخ رابط المهمة" aria-label="نسخ الرابط">${icon('link')}</button>
+          <button type="button" class="icon-btn" data-close aria-label="إغلاق">${icon('x')}</button>
+        </div>
       </header>
       ${can ? `<label class="field big"><span>المهمة</span><textarea name="title" rows="3" required>${esc(t.title)}</textarea></label>`
         : `<h2 class="ed-title">${esc(t.title)}</h2>`}
+      <div data-flag>${flagBox(t, can)}</div>
       ${supNoteBlock(t, sup)}
+      <div data-review>${reviewBar(t)}</div>
       <div class="seg" role="radiogroup" aria-label="الحالة">
         ${STATUS.map((s) => `<label class="seg-i st-${s.k}"><input type="radio" name="status" value="${esc(s.name)}"${t.status === s.name ? ' checked' : ''}${can ? '' : ' disabled'}><span><i></i>${s.short}</span></label>`).join('')}
       </div>
@@ -99,11 +313,15 @@ export function openTask(id) {
         <label class="field"><span>الأولوية</span>${can ? `<select name="priority">${opts(priorities(), t.priority)}</select>` : `<div class="ro">${esc(t.priority || '—')}</div>`}</label>
         <label class="field"><span>يحتاج إلى (اعتماد/مورد)</span>${can ? `<input name="needs" value="${esc(t.needs)}">` : `<div class="ro">${esc(t.needs || '—')}</div>`}</label>
       </div>
+      <label class="field"><span>${icon('link')}رابط التسليم</span>${can
+        ? `<span class="link-row"><input type="url" name="link" dir="ltr" placeholder="https://drive.google.com/…" value="${esc(t.link || '')}">${t.link ? `<a class="icon-btn" href="${esc(t.link)}" target="_blank" rel="noopener" title="فتح الرابط" aria-label="فتح الرابط">${icon('external')}</a>` : ''}</span>`
+        : `<div class="ro">${t.link ? linkify(t.link) : '—'}</div>`}</label>
+      <section class="ck" data-ck>${ckBody(t, can)}</section>
       ${withBlock(t, sup)}
-      <label class="field"><span>ملاحظات أو رابط التسليم</span>${can
+      <label class="field"><span>ملاحظات</span>${can
         ? `<textarea name="notes" rows="3" placeholder="مثال: نسخة أولى في مجلد الحملة، بانتظار اعتماد الألوان">${esc(t.notes)}</textarea>`
         : `<div class="ro notes">${t.notes ? linkify(t.notes) : '—'}</div>`}</label>
-      ${can && t.notes && /https?:\/\//.test(t.notes) ? `<p class="links">${linkify(t.notes)}</p>` : ''}
+      ${can ? `<button type="button" class="btn ghost sm help-btn" data-flag-btn${t.flag ? ' hidden' : ''}>${icon('hand')}أحتاج مساعدة / أبلغ عن تعثّر</button>` : ''}
       ${!can ? `<p class="ro-note">${icon('lock')}${S.me?.role === 'client' ? 'حساب العميل للعرض فقط.' : 'تعدّل مهامك فقط، والمشرف يعدّل الكل.'}</p>` : ''}
       ${chatBlock(t, can)}
       ${hist.length ? `<section class="ed-hist"><h4>${icon('history')}سجل المهمة</h4><ol>${hist.map((a) => `<li><b>${esc(a.by)}</b> ${esc(describeActivity(a))}<small>${timeAgo(a.at)}</small></li>`).join('')}</ol></section>` : ''}
@@ -113,13 +331,14 @@ export function openTask(id) {
         ${sup ? `<button class="btn danger ghost push" type="button" data-delete>${icon('trash')}حذف</button>` : ''}
       </footer>` : ''}
     </form>`, (panel) => {
+    const form = $(panel, 'form');
     $(panel, '[data-delete]')?.addEventListener('click', async () => {
       if (await confirmBox('حذف المهمة', `ستُحذف المهمة ${t.id} ومحادثتها نهائياً.`, 'حذف', true)) {
         if (await removeTask(t.id)) closeDrawer();
       }
     });
-    const form = $(panel, 'form');
     wireChat(panel, t);
+    wireChecklist(panel, t);
     // keep the main assignee out of the participants list
     form.querySelector('select[name=assignee]')?.addEventListener('change', (e) => {
       form.querySelectorAll('.co-pick .chip').forEach((c) => {
@@ -129,14 +348,69 @@ export function openTask(id) {
       });
     });
     // status buttons save at once: the most common edit is one click
-    form.querySelectorAll('input[name=status]').forEach((r) => r.addEventListener('change', () => saveTask(t.id, { status: r.value })));
+    form.querySelectorAll('input[name=status]').forEach((r) => r.addEventListener('change', () => setStatus(t, r.value, panel, r.closest('.seg-i'))));
+    panel.addEventListener('click', async (e) => {
+      const b = e.target;
+      if (b.closest('[data-approve]')) { setStatus(t, 'منجزة', panel, b.closest('button')); return; }
+      if (b.closest('[data-return]')) {
+        const note = await modal({
+          title: `طلب تعديل على ${t.id}`,
+          body: `<p class="muted">تعود المهمة إلى «قيد التنفيذ» ويصل ${esc(first(t.assignee))} تنبيه بملاحظتك.</p><label class="field"><span>ما المطلوب تعديله؟</span><textarea name="note" rows="3" placeholder="مثال: كبّروا الشعار وغيّروا لون الخلفية للنسخة الرأسية">${esc(t.supNote || '')}</textarea></label>`,
+          actions: [{ label: 'أعدها للتعديل', primary: true, validate: (f) => (f.note.value.trim() ? '' : 'اكتب المطلوب'), value: (f) => f.note.value.trim() }, { label: 'إلغاء', value: null }],
+        });
+        if (!note) return;
+        await saveTask(t.id, { status: 'قيد التنفيذ', supNote: note }, { quiet: true });
+        const sn = panel.querySelector('textarea[name=supNote]');
+        if (sn) sn.value = note;
+        repaintStatus(panel, t);
+        toast(`أُعيدت ${t.id} للتعديل`);
+        return;
+      }
+      if (b.closest('[data-flag-btn]')) {
+        const reason = await modal({
+          title: 'أحتاج مساعدة',
+          body: `<p class="muted">يصل المشرفين تنبيه فوري، وتظهر المهمة كـ«متعثّرة» حتى تُحل.</p><label class="field"><span>ما الذي يعيقك؟</span><textarea name="r" rows="3" maxlength="300" placeholder="مثال: بانتظار صور الأرشيف من إدارة الإعلام"></textarea></label>`,
+          actions: [{ label: 'أرسل للمشرفين', primary: true, validate: (f) => (f.r.value.trim() ? '' : 'اكتب السبب باختصار'), value: (f) => f.r.value.trim() }, { label: 'إلغاء', value: null }],
+        });
+        if (!reason) return;
+        if (await saveTask(t.id, { flag: reason }, { quiet: true })) { repaintStatus(panel, t); toast('وصل المشرفين تنبيه، وسيتواصلون معك'); }
+        return;
+      }
+      if (b.closest('[data-unflag]')) {
+        if (await saveTask(t.id, { flag: '' }, { quiet: true })) { repaintStatus(panel, t); toast('رُفعت علامة التعثّر'); }
+        return;
+      }
+      if (b.closest('[data-wa]')) {
+        const ph = (await phones())[t.assignee] || '';
+        if (!ph) toast(`لا يوجد رقم لـ${first(t.assignee)} بعد. أضفه من صفحة «المتابعة». سيُفتح واتساب لتختار المحادثة.`, 'info', 6000);
+        openWA(ph, taskMessage(t));
+        adminCall('logReminder', { name: t.assignee, via: 'واتساب', text: `${t.id}` }).catch(() => {});
+        return;
+      }
+      if (b.closest('[data-share]')) {
+        const text = shareText(t);
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) { navigator.share({ title: `${t.id}`, text }).catch(() => {}); } else openWA('', text);
+        return;
+      }
+      if (b.closest('[data-to-note]')) { document.dispatchEvent(new CustomEvent('a100:note', { detail: { taskId: t.id } })); return; }
+      if (b.closest('[data-to-cal]')) {
+        const ev = tasksToEvents([t]);
+        if (!ev.length) { toast('حدّد موعد التسليم أولاً', 'info'); return; }
+        saveFile(`${t.id}.ics`, buildICS(ev, `مهمة ${t.id}`), 'text/calendar');
+        return;
+      }
+      if (b.closest('[data-copy-link]')) {
+        try { await navigator.clipboard.writeText(taskURL(t.id)); toast('نُسخ رابط المهمة'); } catch { toast(taskURL(t.id), 'info', 8000); }
+      }
+    });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = new FormData(form);
       const patch = {};
-      ['title', 'phase', 'due', 'publish', 'priority', 'needs', 'notes', 'assignee', 'supNote'].forEach((k) => { if (f.has(k)) patch[k] = String(f.get(k)).trim(); });
+      ['title', 'phase', 'due', 'publish', 'priority', 'needs', 'notes', 'assignee', 'supNote', 'link'].forEach((k) => { if (f.has(k)) patch[k] = String(f.get(k)).trim(); });
       if (f.has('with_on')) patch.with = f.getAll('with').filter((n) => n !== (patch.assignee || t.assignee)).join('، ');
       if ('title' in patch && !patch.title) return;
+      if (patch.link && !/^https?:\/\//i.test(patch.link)) { toast('رابط التسليم يجب أن يبدأ بـ https://', 'err'); return; }
       if (await saveTask(t.id, patch)) closeDrawer();
     });
   });
@@ -160,25 +434,35 @@ export function newTask(preset = {}) {
         <label class="field"><span>موعد التسليم</span><input type="date" name="due" value="${esc(preset.due || '')}"></label>
         <label class="field"><span>موعد النشر</span><input type="date" name="publish"></label>
         <label class="field"><span>الأولوية</span><select name="priority">${opts(priorities(), '2 - مهمة')}</select></label>
-        <label class="field"><span>يحتاج إلى (اعتماد/مورد)</span><input name="needs" placeholder="—"></label>
+        <label class="field"><span>قائمة تحقق جاهزة</span><select name="tpl"><option value="">بدون</option>${Object.keys(TEMPLATES).map((k) => `<option>${k}</option>`).join('')}</select></label>
       </div>
+      <label class="field"><span>يحتاج إلى (اعتماد/مورد)</span><input name="needs" placeholder="—"></label>
       ${sup ? withBlock({ assignee: preset.assignee || S.me.name, with: '' }, true) : ''}
       <label class="field"><span>ملاحظات</span><textarea name="notes" rows="2"></textarea></label>
       ${sup ? supNoteBlock({ supNote: '' }, true) : ''}
-      <p class="hint">${icon('sheet')}تُضاف المهمة صفاً جديداً في ورقة «المهام الرئيسية» برقم تلقائي حسب المرحلة.</p>
+      <p class="hint">${icon('bell')}تأخذ المهمة رقماً تلقائياً حسب المرحلة، ويصل المسؤول تنبيه بها فوراً.</p>
       <footer class="ed-foot"><button class="btn primary shine" type="submit">${icon('plus')}إضافة المهمة</button><button class="btn ghost" type="button" data-close>إلغاء</button></footer>
     </form>`, (panel) => {
     const form = $(panel, 'form');
+    form.querySelector('select[name=assignee]')?.addEventListener('change', (e) => {
+      form.querySelectorAll('.co-pick .chip').forEach((c) => {
+        const box = c.querySelector('input');
+        const main = box.value === e.target.value;
+        c.classList.toggle('main', main); box.disabled = main; if (main) box.checked = false;
+      });
+    });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
       const f = Object.fromEntries(fd);
       delete f.with_on;
+      const tpl = f.tpl;
+      delete f.tpl;
       f.with = fd.getAll('with').join('، ');
       if (!String(f.title || '').trim()) { form.title.focus(); return; }
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
-      const t = await createTask({ ...f, title: f.title.trim(), status: 'لم تبدأ' });
+      const t = await createTask({ ...f, title: f.title.trim(), status: 'لم تبدأ', ...(tpl ? { checklist: TEMPLATES[tpl].map((x) => ({ t: x, d: false })) } : {}) });
       btn.disabled = false;
       if (t) closeDrawer();
     });

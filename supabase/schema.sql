@@ -1,15 +1,25 @@
 -- =====================================================================
--- غرفة عمليات المئوية: قاعدة البيانات على Supabase (PostgreSQL)
--- شغّل الملف ده مرة واحدة في: Supabase › SQL Editor › New query › Run
--- آمن لو اتشغّل تاني (مش بيمسح بيانات).
+-- غرفة عمليات المئوية: قاعدة البيانات على Supabase (PostgreSQL) · الإصدار 2
+-- شغّل الملف ده في: Supabase › SQL Editor › New query › Run
+-- آمن لو اتشغّل أكتر من مرة: بيضيف الجديد ويحدّث الدوال، ومش بيمسح بيانات.
 --
 -- التصميم: الجداول كلها مقفولة (RLS بدون سياسات)، والموقع ما يقدرش يقرأ
 -- أو يكتب فيها مباشرة. كل حاجة بتعدّي من دالة واحدة api(action, body)
 -- بتتحقق من الجلسة والصلاحيات قبل أي قراءة أو كتابة.
+--
+-- الإصدار 2 يضيف: إشعارات داخل الموقع وعلى الجوال (Web Push مجاني)،
+-- ملخص صباحي وتذكير بتسليمات اليوم (pg_cron)، تحديث لحظي (Realtime)،
+-- قائمة تحقق ورابط تسليم وعلامة تعثّر لكل مهمة، تعميمات للفريق،
+-- ملاحظات خاصة لكل موظف بتذكيرات، أرقام واتساب، ومزامنة الجوال بلا إنترنت.
 -- =====================================================================
 
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
+-- مجانيتان على Supabase: الإشعارات على الجوال والجدولة. لو مش متاحين، الباقي يشتغل عادي.
+do $$ begin create extension if not exists pg_net with schema extensions; exception when others then raise notice 'pg_net: %', sqlerrm; end $$;
+do $$ begin create extension if not exists pg_cron; exception when others then raise notice 'pg_cron: %', sqlerrm; end $$;
+
+-- ------------------------------------------------------------------ tables
 
 create table if not exists members (
   name        text primary key,
@@ -21,6 +31,8 @@ create table if not exists members (
   last_login  timestamptz,
   sort        int not null default 0
 );
+alter table members add column if not exists phone text not null default '';
+
 create table if not exists sessions (
   token   text primary key,
   name    text not null references members(name) on update cascade on delete cascade,
@@ -43,6 +55,13 @@ create table if not exists tasks (
   sort       int not null default 0,
   updated_at timestamptz not null default now()
 );
+alter table tasks add column if not exists checklist  jsonb not null default '[]'::jsonb;
+alter table tasks add column if not exists link       text not null default '';
+alter table tasks add column if not exists flag       text not null default '';
+alter table tasks add column if not exists done_at    timestamptz;
+alter table tasks add column if not exists created_at timestamptz not null default now();
+alter table tasks add column if not exists cid        text;
+
 create table if not exists approvals (
   id     serial primary key,
   item   text not null,
@@ -70,21 +89,83 @@ create table if not exists messages (
   by      text not null,
   text    text not null
 );
+alter table messages add column if not exists cid text;
+
+create table if not exists notifications (
+  id      bigserial primary key,
+  at      timestamptz not null default now(),
+  to_name text not null references members(name) on update cascade on delete cascade,
+  kind    text not null,
+  task_id text,
+  by      text not null default '',
+  text    text not null,
+  read    boolean not null default false,
+  pushed  boolean not null default false
+);
+create table if not exists announcements (
+  id     serial primary key,
+  at     timestamptz not null default now(),
+  by     text not null,
+  text   text not null,
+  active boolean not null default true
+);
+-- ملاحظات خاصة: لا يقرأها إلا صاحبها (حتى المشرفون لا يرونها في الموقع)
+create table if not exists notes (
+  id         text primary key,
+  owner      text not null references members(name) on update cascade on delete cascade,
+  text       text not null default '',
+  task_id    text,
+  pinned     boolean not null default false,
+  done       boolean not null default false,
+  color      text not null default '',
+  remind_at  timestamptz,
+  reminded   boolean not null default false,
+  deleted    boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists push_subs (
+  endpoint text primary key,
+  name     text not null references members(name) on update cascade on delete cascade,
+  p256dh   text not null,
+  auth     text not null,
+  ua       text not null default '',
+  at       timestamptz not null default now()
+);
+create table if not exists push_reqs (id bigint primary key, at timestamptz not null default now());
 create table if not exists meta (k text primary key, v text not null);
 create table if not exists login_fails (name text not null, at timestamptz not null default now());
 insert into meta (k, v) values ('ver', '1') on conflict (k) do nothing;
 
 create index if not exists messages_task_idx on messages (task_id, at);
+create unique index if not exists messages_cid_idx on messages (cid) where cid is not null;
+create unique index if not exists tasks_cid_idx on tasks (cid) where cid is not null;
 create index if not exists activity_at_idx on activity (at desc);
+create index if not exists notifications_to_idx on notifications (to_name, at desc);
+create index if not exists notifications_push_idx on notifications (id) where not pushed;
+create index if not exists notes_owner_idx on notes (owner, updated_at desc);
+create index if not exists notes_remind_idx on notes (remind_at) where not reminded and not deleted;
 
-alter table members     enable row level security;
-alter table sessions    enable row level security;
-alter table tasks       enable row level security;
-alter table approvals   enable row level security;
-alter table activity    enable row level security;
-alter table messages    enable row level security;
-alter table meta        enable row level security;
-alter table login_fails enable row level security;
+-- tasks finished before this version: when they were last marked done (from the log), else their due date
+update tasks t set done_at = coalesce(
+    (select max(ac.at) from activity ac where ac.ref = t.id and ac.field = 'الحالة' and ac.to_v = 'منجزة'),
+    case when t.due is not null and t.due <= current_date then t.due + time '12:00' end,
+    now())
+  where t.status = 'منجزة' and t.done_at is null;
+
+alter table members       enable row level security;
+alter table sessions      enable row level security;
+alter table tasks         enable row level security;
+alter table approvals     enable row level security;
+alter table activity      enable row level security;
+alter table messages      enable row level security;
+alter table notifications enable row level security;
+alter table announcements enable row level security;
+alter table notes         enable row level security;
+alter table push_subs     enable row level security;
+alter table push_reqs     enable row level security;
+alter table meta          enable row level security;
+alter table login_fails   enable row level security;
 
 -- ------------------------------------------------------------------ helpers
 
@@ -98,17 +179,32 @@ $$;
 
 create or replace function a100_ver() returns text language sql stable as $$ select v from meta where k = 'ver' $$;
 
-create or replace function a100_bump() returns text language sql as $$
-  update meta set v = ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text where k = 'ver' returning v
-$$;
+-- every write moves the version; open screens learn about it instantly over Realtime (content-free ping)
+create or replace function a100_bump() returns text language plpgsql as $$
+declare nv text;
+begin
+  update meta set v = ((extract(epoch from clock_timestamp()) * 1000)::bigint)::text where k = 'ver' returning meta.v into nv;
+  begin
+    perform realtime.send(jsonb_build_object('v', nv), 'bump', 'a100', false);
+  exception when others then null;
+  end;
+  return nv;
+end $$;
 
 create or replace function a100_d(d date) returns text language sql immutable as $$ select coalesce(to_char(d, 'YYYY-MM-DD'), '') $$;
+create or replace function a100_ts(t timestamptz) returns text language sql immutable as $$ select coalesce(to_jsonb(t) #>> '{}', '') $$;
 
 create or replace function a100_task(t tasks) returns jsonb language sql stable as $$
   select jsonb_build_object(
     'id', t.id, 'phase', t.phase, 'assignee', t.assignee, 'role', t.role, 'title', t.title, 'priority', t.priority,
     'due', a100_d(t.due), 'publish', a100_d(t.publish), 'needs', t.needs, 'status', t.status, 'notes', t.notes,
-    'supNote', t.sup_note, 'with', array_to_string(t.co, '، '))
+    'supNote', t.sup_note, 'with', array_to_string(t.co, '، '),
+    'checklist', t.checklist, 'link', t.link, 'flag', t.flag, 'doneAt', a100_ts(t.done_at))
+$$;
+
+create or replace function a100_note(n notes) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', n.id, 'text', n.text, 'taskId', coalesce(n.task_id, ''), 'pinned', n.pinned, 'done', n.done,
+    'color', n.color, 'remindAt', a100_ts(n.remind_at), 'reminded', n.reminded, 'at', a100_ts(n.created_at), 'updatedAt', a100_ts(n.updated_at))
 $$;
 
 create or replace function a100_log(p_by text, p_action text, p_ref text, p_field text, p_from text, p_to text) returns void language sql as $$
@@ -135,7 +231,7 @@ create or replace function a100_hash(p text) returns text language sql volatile 
 $$;
 
 create or replace function a100_user(m members) returns jsonb language sql stable as $$
-  select jsonb_build_object('name', m.name, 'title', m.title, 'role', m.role, 'mustChange', m.must_change)
+  select jsonb_build_object('name', m.name, 'title', m.title, 'role', m.role, 'mustChange', m.must_change, 'phone', m.phone)
 $$;
 
 create or replace function a100_auth(p_token text, p_sup boolean default false) returns members language plpgsql as $$
@@ -183,22 +279,209 @@ begin
   if p_key = 'priority' and p_val <> '' and not (l->'priority') ? p_val then perform a100_fail('bad_value', 'أولوية غير معروفة: ' || p_val); end if;
   if p_key = 'phase' and not (l->'phase') ? p_val then perform a100_fail('bad_value', 'مرحلة غير معروفة: ' || p_val); end if;
   if p_key = 'title' and p_val = '' then perform a100_fail('bad_value', 'يرجى كتابة اسم المهمة'); end if;
+  if p_key = 'link' and p_val <> '' and p_val !~* '^https?://' then perform a100_fail('bad_value', 'الرابط يجب أن يبدأ بـ https://'); end if;
   if p_key = 'assignee' and not exists (select 1 from members where name = p_val and active and role <> 'client') then
     perform a100_fail('bad_value', 'هذا العضو ليس ضمن الفريق: ' || p_val);
   end if;
+end $$;
+
+-- checklist: [{t: text, d: done}] · up to 40 items
+create or replace function a100_checklist(p jsonb) returns jsonb language plpgsql as $$
+declare out_ jsonb := '[]'::jsonb; x jsonb; tx text; dn boolean;
+begin
+  if p is null or jsonb_typeof(p) <> 'array' then perform a100_fail('bad_value', 'قائمة التحقق غير صالحة'); end if;
+  if jsonb_array_length(p) > 40 then perform a100_fail('bad_value', 'قائمة التحقق تتسع لـ40 بندًا فقط'); end if;
+  for x in select * from jsonb_array_elements(p) loop
+    tx := left(trim(coalesce(case when jsonb_typeof(x) = 'object' then x->>'t' else x #>> '{}' end, '')), 200);
+    continue when tx = '';
+    dn := jsonb_typeof(x) = 'object' and coalesce(x->>'d', 'false') = 'true';
+    out_ := out_ || jsonb_build_array(jsonb_build_object('t', tx, 'd', dn));
+  end loop;
+  return out_;
+end $$;
+create or replace function a100_ck(p jsonb) returns text language sql immutable as $$
+  select case when jsonb_array_length(coalesce(p, '[]'::jsonb)) = 0 then ''
+    else (select count(*) filter (where x->>'d' = 'true') || '/' || count(*) from jsonb_array_elements(p) x) end
+$$;
+
+-- Saudi mobile numbers → 9665XXXXXXXX (accepts 05…, 5…, +966…, 00966…, Arabic digits)
+create or replace function a100_phone(p text) returns text language plpgsql immutable as $$
+declare d text := regexp_replace(translate(coalesce(p, ''), '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789'), '\D', '', 'g');
+begin
+  if d = '' then return ''; end if;
+  if left(d, 2) = '00' then d := substr(d, 3); end if;
+  if d ~ '^05\d{8}$' then d := '966' || substr(d, 2);
+  elsif d ~ '^5\d{8}$' then d := '966' || d;
+  end if;
+  if length(d) < 9 or length(d) > 15 then perform a100_fail('bad_value', 'رقم الجوال غير صحيح. مثال: 0551234567'); end if;
+  return d;
 end $$;
 
 create or replace function a100_label(k text) returns text language sql immutable as $$
   select case k when 'phase' then 'المرحلة' when 'assignee' then 'المسؤول' when 'title' then 'المهمة' when 'priority' then 'الأولوية'
     when 'due' then 'موعد التسليم' when 'publish' then 'موعد النشر' when 'needs' then 'يحتاج إلى' when 'status' then 'الحالة'
     when 'notes' then 'الملاحظات' when 'supNote' then 'ملاحظات المشرف' when 'with' then 'المشاركون' when 'before' then 'مطلوب قبل'
-    when 'owner' then 'المسؤول' else k end
+    when 'owner' then 'المسؤول' when 'checklist' then 'قائمة التحقق' when 'link' then 'رابط التسليم' when 'flag' then 'التعثّر' else k end
 $$;
 
 create or replace function a100_messages(p_id text) returns jsonb language sql stable as $$
   select coalesce(jsonb_agg(jsonb_build_object('at', m.at, 'id', m.task_id, 'by', m.by, 'text', m.text) order by m.at, m.id), '[]')
     from messages m where m.task_id = p_id
 $$;
+
+create or replace function a100_sups() returns text[] language sql stable as $$
+  select coalesce(array_agg(name order by sort), '{}') from members where role = 'supervisor' and active
+$$;
+
+-- ------------------------------------------------------------------ notifications + phone push
+
+create or replace function a100_net_ok() returns boolean language sql stable as $$
+  select exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'net' and p.proname = 'http_post')
+$$;
+create or replace function a100_push_on() returns boolean language sql stable as $$
+  select a100_net_ok()
+     and coalesce((select v from meta where k = 'push_url'), '') <> ''
+     and coalesce((select v from meta where k = 'push_vapid'), '') like '{%'
+$$;
+
+create or replace function a100_push_title(p_kind text, p_by text) returns text language sql immutable as $$
+  select case p_kind
+    when 'assign'   then 'مهمة جديدة لك'
+    when 'note'     then 'ملاحظة من المشرف'
+    when 'review'   then 'بانتظار اعتمادك'
+    when 'status'   then 'تحديث على مهمتك'
+    when 'chat'     then 'رسالة من ' || coalesce(nullif(p_by, ''), 'الفريق')
+    when 'mention'  then coalesce(nullif(p_by, ''), 'زميلك') || ' ذكرك'
+    when 'flag'     then 'تنبيه تعثّر'
+    when 'announce' then 'تعميم للفريق'
+    when 'due'      then 'تذكير بالتسليم'
+    when 'digest'   then 'ملخص اليوم'
+    when 'remind'   then 'تذكيرك'
+    else 'غرفة عمليات المئوية' end
+$$;
+
+-- one row per recipient (never the actor, never clients); chat notices for the same task collapse into one
+create or replace function a100_notify(p_to text[], p_kind text, p_task text, p_by text, p_text text) returns int language plpgsql as $$
+declare n int := 0; c int := 0;
+begin
+  if p_to is null or cardinality(p_to) = 0 then return 0; end if;
+  if p_kind = 'chat' then
+    update notifications x set at = now(), by = coalesce(p_by, ''), text = left(p_text, 400), pushed = false
+     where x.kind = 'chat' and x.task_id = p_task and not x.read and x.to_name = any(p_to) and x.to_name <> coalesce(p_by, '');
+    get diagnostics n = row_count;
+  end if;
+  insert into notifications (to_name, kind, task_id, by, text)
+  select m.name, p_kind, p_task, coalesce(p_by, ''), left(p_text, 400)
+    from members m
+   where m.name = any(p_to) and m.active and (m.role <> 'client' or p_kind in ('remind', 'test')) and m.name <> coalesce(p_by, '')
+     and not (p_kind = 'chat' and exists (select 1 from notifications x where x.kind = 'chat' and x.task_id = p_task and not x.read and x.to_name = m.name));
+  get diagnostics c = row_count;
+  return n + c;
+end $$;
+
+-- hands new notifications to the a100-push Edge Function (pg_net is async: runs after commit, never slows the site)
+create or replace function a100_push_flush() returns int language plpgsql security definer set search_path = public, extensions as $$
+declare items jsonb; n int := 0; rid bigint; r record;
+begin
+  if not a100_push_on() then
+    update notifications set pushed = true where not pushed;
+    return 0;
+  end if;
+  -- forget devices that the push services reported as gone (from earlier replies)
+  begin
+    for r in select q.id, h.status_code, h.content from push_reqs q join net._http_response h on h.id = q.id loop
+      if r.status_code = 200 and r.content is not null then
+        delete from push_subs where endpoint in (select jsonb_array_elements_text(coalesce((r.content::jsonb)->'gone', '[]'::jsonb)));
+      end if;
+      delete from push_reqs where id = r.id;
+    end loop;
+    delete from push_reqs where at < now() - interval '1 day';
+  exception when others then null;
+  end;
+  with q as (
+    select x.id, x.to_name, x.kind, x.task_id, x.by, x.text
+      from notifications x
+     where not x.pushed and x.at > now() - interval '3 hours'
+     order by x.id limit 300
+  ), marked as (
+    update notifications y set pushed = true from q where y.id = q.id returning y.id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'sub', jsonb_build_object('endpoint', s.endpoint, 'keys', jsonb_build_object('p256dh', s.p256dh, 'auth', s.auth)),
+           'payload', jsonb_build_object(
+             'title', a100_push_title(q.kind, q.by), 'body', q.text, 'kind', q.kind,
+             'tag', coalesce(q.task_id, q.kind || q.id::text),
+             'badge', (select count(*) from notifications u where u.to_name = q.to_name and not u.read),
+             'url', case when s.ua like 'app%' then 'app.html' else '' end
+                    || case when q.task_id is not null then '#/t/' || q.task_id when q.kind = 'remind' then '#/notes' else '#/me' end))), '[]'::jsonb)
+    into items
+    from q join push_subs s on s.name = q.to_name;
+  update notifications set pushed = true where not pushed and at <= now() - interval '3 hours';
+  if jsonb_array_length(items) > 0 then
+    execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 15000)'
+      into rid
+      using (select v from meta where k = 'push_url'),
+            jsonb_build_object('vapid', (select v from meta where k = 'push_vapid')::jsonb, 'items', items),
+            jsonb_build_object('Content-Type', 'application/json');
+    insert into push_reqs (id) values (rid) on conflict do nothing;
+    n := jsonb_array_length(items);
+  end if;
+  return n;
+exception when others then
+  return -1;
+end $$;
+
+-- 8:00 صباحاً بتوقيت جدة: ملخص لكل عضو بمهام اليوم وغداً والمتأخرة (وللمشرف: ما ينتظر اعتماده)
+create or replace function a100_daily_digest() returns int language plpgsql security definer set search_path = public, extensions as $$
+declare m members; t0 date := (now() at time zone 'Asia/Riyadh')::date; late int; tdy int; tom int; rev int; txt text; n int := 0;
+begin
+  delete from notifications where at < now() - interval '45 days';
+  for m in select * from members where active and role <> 'client' order by sort loop
+    select count(*) filter (where due < t0), count(*) filter (where due = t0), count(*) filter (where due = t0 + 1)
+      into late, tdy, tom
+      from tasks where status <> 'منجزة' and (assignee = m.name or m.name = any(co));
+    rev := 0;
+    if m.role = 'supervisor' then select count(*) into rev from tasks where status = 'مراجعة واعتماد'; end if;
+    continue when late + tdy + tom + rev = 0;
+    txt := concat_ws(' · ',
+      case when tdy > 0 then tdy || ' للتسليم اليوم' end,
+      case when tom > 0 then tom || ' غداً' end,
+      case when late > 0 then late || ' متأخرة' end,
+      case when rev > 0 then rev || ' بانتظار اعتمادك' end);
+    perform a100_notify(array[m.name], 'digest', null, '', 'صباح الخير ' || split_part(m.name, ' ', 1) || ' ☀️ ' || txt);
+    n := n + 1;
+  end loop;
+  if n > 0 then perform a100_push_flush(); perform a100_bump(); end if;
+  return n;
+end $$;
+
+-- 2:00 ظهراً: تذكير بما يجب تسليمه اليوم ولم يُسلَّم بعد
+create or replace function a100_due_today() returns int language plpgsql security definer set search_path = public, extensions as $$
+declare m members; t0 date := (now() at time zone 'Asia/Riyadh')::date; ids text; n int := 0;
+begin
+  for m in select * from members where active and role <> 'client' order by sort loop
+    select string_agg(id, '، ' order by id) into ids
+      from tasks where due = t0 and status in ('لم تبدأ', 'قيد التنفيذ') and (assignee = m.name or m.name = any(co));
+    continue when ids is null;
+    perform a100_notify(array[m.name], 'due', null, '', 'متبقٍ على تسليم اليوم: ' || ids || '. سلّمها للمراجعة قبل نهاية اليوم.');
+    n := n + 1;
+  end loop;
+  if n > 0 then perform a100_push_flush(); perform a100_bump(); end if;
+  return n;
+end $$;
+
+-- تذكيرات الملاحظات الخاصة (تُفحص كل 5 دقائق)
+create or replace function a100_note_reminders() returns int language plpgsql security definer set search_path = public, extensions as $$
+declare r notes; n int := 0;
+begin
+  for r in select * from notes where not deleted and not reminded and remind_at is not null and remind_at <= now() order by remind_at limit 200 loop
+    perform a100_notify(array[r.owner], 'remind', r.task_id, '', '⏰ ' || left(r.text, 160));
+    update notes set reminded = true where id = r.id;
+    n := n + 1;
+  end loop;
+  if n > 0 then perform a100_push_flush(); perform a100_bump(); end if;
+  return n;
+end $$;
 
 -- ------------------------------------------------------------------ the API
 
@@ -209,21 +492,24 @@ declare
   me members;
   sup boolean;
   t tasks;
+  o tasks;
   a approvals;
   m members;
+  nt notes;
   k text;
   v text;
   cur text;
   patch jsonb;
   base jsonb;
+  res jsonb;
   conflicts text[] := '{}';
   allowed text[];
   names text[];
+  owners_ text[];
   tmp text;
   tok text;
   letter text;
   n int;
-  res jsonb;
   err_code text;
   err_msg text;
 begin
@@ -236,10 +522,10 @@ begin
     return jsonb_build_object('ok', true, 'version', a100_ver(), 'scope', 'public',
       'team', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'title', title) order by sort, name), '[]') from members where active and role <> 'client'),
       'tasks', (select coalesce(jsonb_agg(jsonb_build_object('assignee', x.assignee, 'role', x.role, 'phase', x.phase, 'status', x.status, 'priority', x.priority,
-                 'due', a100_d(x.due), 'publish', a100_d(x.publish)) order by x.sort, x.id), '[]') from tasks x),
+                 'due', a100_d(x.due), 'publish', a100_d(x.publish), 'doneAt', a100_ts(x.done_at)) order by x.sort, x.id), '[]') from tasks x),
       'approvals', (select coalesce(jsonb_agg(jsonb_build_object('status', status, 'before', a100_d(before)) order by sort, id), '[]') from approvals),
       'lists', a100_lists(),
-      'lastActivity', coalesce((select to_jsonb(max(at)) #>> '{}' from activity), ''));
+      'lastActivity', coalesce((select a100_ts(max(at)) from activity), ''));
   end if;
 
   if action = 'login' then
@@ -256,7 +542,7 @@ begin
     delete from login_fails where name = m.name;
     delete from sessions where expires < now();
     tok := encode(extensions.gen_random_bytes(24), 'hex');
-    insert into sessions (token, name, expires) values (tok, m.name, now() + interval '30 days');
+    insert into sessions (token, name, expires) values (tok, m.name, now() + interval '60 days');
     update members set last_login = now() where name = m.name;
     return jsonb_build_object('ok', true, 'token', tok, 'user', a100_user(m));
   end if;
@@ -278,10 +564,15 @@ begin
         'lists', a100_lists(),
         'activity', (select coalesce(jsonb_agg(jsonb_build_object('at', z.at, 'by', z.by, 'action', z.action, 'id', z.ref, 'field', z.field,
                        'from', z.from_v, 'to', z.to_v) order by z.at desc, z.id desc), '[]')
-                       from (select * from activity order by at desc, id desc limit 60) z),
+                       from (select * from activity order by at desc, id desc limit 80) z),
         'threads', (select coalesce(jsonb_object_agg(task_id, jsonb_build_object('n', c, 'last', last, 'by', lb)), '{}')
                       from (select task_id, count(*) c, max(at) last,
-                                   (array_agg(by order by at desc, id desc))[1] lb from messages group by task_id) q));
+                                   (array_agg(by order by at desc, id desc))[1] lb from messages group by task_id) q),
+        'unread', (select count(*) from notifications where to_name = me.name and not read),
+        'announcements', (select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'at', z.at, 'by', z.by, 'text', z.text) order by z.at desc), '[]')
+                            from (select * from announcements where active order by at desc limit 5) z),
+        'pushOn', a100_push_on(),
+        'pushKey', case when a100_push_on() then coalesce((select mt.v::jsonb->>'publicKey' from meta mt where mt.k = 'push_vapid'), '') else '' end);
 
     when 'setPassword' then
       if extensions.crypt(coalesce(b->>'old', ''), me.pw_hash) <> me.pw_hash then perform a100_fail('bad_login', 'كلمة المرور الحالية غير صحيحة'); end if;
@@ -297,7 +588,8 @@ begin
       if not sup and t.assignee <> me.name and not me.name = any(t.co) then
         perform a100_fail('forbidden', 'يمكنك تعديل مهامك فقط. تواصل مع المشرف لبقية المهام');
       end if;
-      allowed := array['phase', 'title', 'priority', 'due', 'publish', 'needs', 'status', 'notes'];
+      o := t;
+      allowed := array['phase', 'title', 'priority', 'due', 'publish', 'needs', 'status', 'notes', 'checklist', 'link', 'flag'];
       if sup then allowed := allowed || array['assignee', 'with', 'supNote']; end if;
       patch := coalesce(b->'patch', '{}'::jsonb);
       base := coalesce(b->'base', '{}'::jsonb);
@@ -306,11 +598,13 @@ begin
         if not k = any(allowed) then perform a100_fail('forbidden', 'لا تملك صلاحية تعديل «' || a100_label(k) || '»'); end if;
         if k = 'with' then
           patch := jsonb_set(patch, '{with}', to_jsonb(array_to_string(a100_names(patch->'with'), '، ')));
+        elsif k = 'checklist' then
+          patch := jsonb_set(patch, '{checklist}', a100_checklist(patch->'checklist'));
         else
           v := trim(coalesce(patch->>k, ''));
           if k in ('due', 'publish') then perform a100_date(v); end if;
           perform a100_check(k, v);
-          patch := jsonb_set(patch, array[k], to_jsonb(left(v, 3000)));
+          patch := jsonb_set(patch, array[k], to_jsonb(left(v, case when k = 'flag' then 300 else 3000 end)));
         end if;
       end loop;
       -- the main assignee is never also a participant
@@ -318,9 +612,10 @@ begin
         names := array_remove(a100_names(coalesce(patch->'with', to_jsonb(array_to_string(t.co, '، ')))), coalesce(patch->>'assignee', t.assignee));
         if patch ? 'with' or names <> t.co then patch := jsonb_set(patch, '{with}', to_jsonb(array_to_string(names, '، '))); end if;
       end if;
-      -- conflict: someone changed a field since this user opened it
+      -- conflict: someone changed a field since this user opened it (checklist ticks are last-write-wins)
       res := a100_task(t);
       for k in select jsonb_object_keys(patch) loop
+        continue when k = 'checklist';
         if base ? k and coalesce(base->>k, '') <> coalesce(res->>k, '') and patch->>k <> coalesce(res->>k, '') then conflicts := conflicts || k; end if;
       end loop;
       if array_length(conflicts, 1) > 0 and not coalesce((b->>'force')::boolean, false) then
@@ -332,26 +627,71 @@ begin
         cur := coalesce(res->>k, '');
         continue when v = cur;
         case k
-          when 'phase'    then update tasks set phase = v where id = t.id;
-          when 'title'    then update tasks set title = v where id = t.id;
-          when 'priority' then update tasks set priority = v where id = t.id;
-          when 'due'      then update tasks set due = a100_date(v) where id = t.id;
-          when 'publish'  then update tasks set publish = a100_date(v) where id = t.id;
-          when 'needs'    then update tasks set needs = v where id = t.id;
-          when 'status'   then update tasks set status = v where id = t.id;
-          when 'notes'    then update tasks set notes = v where id = t.id;
-          when 'supNote'  then update tasks set sup_note = v where id = t.id;
-          when 'with'     then update tasks set co = case when v = '' then '{}' else string_to_array(v, '، ') end where id = t.id;
-          when 'assignee' then update tasks set assignee = v, role = coalesce((select title from members where name = v), role) where id = t.id;
+          when 'phase'     then update tasks set phase = v where id = t.id;
+          when 'title'     then update tasks set title = v where id = t.id;
+          when 'priority'  then update tasks set priority = v where id = t.id;
+          when 'due'       then update tasks set due = a100_date(v) where id = t.id;
+          when 'publish'   then update tasks set publish = a100_date(v) where id = t.id;
+          when 'needs'     then update tasks set needs = v where id = t.id;
+          when 'status'    then update tasks set status = v, done_at = case when v = 'منجزة' then now() end where id = t.id;
+          when 'notes'     then update tasks set notes = v where id = t.id;
+          when 'supNote'   then update tasks set sup_note = v where id = t.id;
+          when 'link'      then update tasks set link = v where id = t.id;
+          when 'flag'      then update tasks set flag = v where id = t.id;
+          when 'checklist' then update tasks set checklist = patch->'checklist' where id = t.id;
+          when 'with'      then update tasks set co = case when v = '' then '{}' else string_to_array(v, '، ') end where id = t.id;
+          when 'assignee'  then update tasks set assignee = v, role = coalesce((select title from members where name = v), role) where id = t.id;
         end case;
-        perform a100_log(me.name, 'تعديل', t.id, a100_label(k), cur, v);
+        if k = 'checklist' then
+          perform a100_log(me.name, 'تعديل', t.id, a100_label(k), a100_ck(o.checklist), a100_ck(patch->'checklist'));
+        else
+          perform a100_log(me.name, 'تعديل', t.id, a100_label(k), cur, v);
+        end if;
       end loop;
       update tasks set updated_at = now() where id = t.id returning * into t;
+      -- tell the right people
+      owners_ := array[t.assignee] || t.co;
+      if t.assignee <> o.assignee then
+        perform a100_notify(array[t.assignee], 'assign', t.id, me.name, me.name || ' أسند إليك المهمة ' || t.id || ': ' || left(t.title, 90));
+      end if;
+      if t.co is distinct from o.co then
+        perform a100_notify(array(select x from unnest(t.co) x where not x = any(o.co || o.assignee)), 'assign', t.id, me.name,
+                            me.name || ' أضافك مشاركًا في ' || t.id || ': ' || left(t.title, 90));
+      end if;
+      if t.sup_note <> o.sup_note and t.sup_note <> '' then
+        perform a100_notify(owners_, 'note', t.id, me.name, me.name || ' على ' || t.id || ': ' || left(t.sup_note, 140));
+      end if;
+      if t.status <> o.status then
+        if t.status = 'مراجعة واعتماد' and not sup then
+          perform a100_notify(a100_sups(), 'review', t.id, me.name, me.name || ' سلّم ' || t.id || ' للمراجعة: ' || left(t.title, 90));
+        elsif sup and not me.name = any(owners_) then
+          perform a100_notify(owners_, 'status', t.id, me.name,
+            case when t.status = 'منجزة' and o.status = 'مراجعة واعتماد' then me.name || ' اعتمد ' || t.id || ' ✅ ' || left(t.title, 80)
+                 when t.status = 'قيد التنفيذ' and o.status = 'مراجعة واعتماد' then me.name || ' أعاد ' || t.id || ' للتعديل: ' || left(t.title, 80)
+                 else me.name || ' نقل ' || t.id || ' إلى «' || t.status || '»' end);
+        end if;
+      end if;
+      if t.flag <> o.flag then
+        if t.flag <> '' then
+          perform a100_notify(a100_sups() || owners_, 'flag', t.id, me.name, me.name || ' أبلغ عن تعثّر في ' || t.id || ': ' || left(t.flag, 140));
+        else
+          perform a100_notify(owners_, 'flag', t.id, me.name, me.name || ' رفع علامة التعثّر عن ' || t.id);
+        end if;
+      end if;
+      if t.due is distinct from o.due and sup and not me.name = any(owners_) then
+        perform a100_notify(owners_, 'due', t.id, me.name, me.name || ' غيّر موعد ' || t.id || ' إلى ' || coalesce(nullif(a100_d(t.due), ''), 'بلا موعد'));
+      end if;
+      perform a100_push_flush();
       return jsonb_build_object('ok', true, 'task', a100_task(t), 'version', a100_bump());
 
     when 'addTask' then
       if me.role = 'client' then perform a100_fail('forbidden', 'حساب العميل للاطلاع فقط'); end if;
       patch := coalesce(b->'task', '{}'::jsonb);
+      -- offline replays carry a client id: never create the same task twice
+      if coalesce(patch->>'cid', '') <> '' then
+        select * into t from tasks where cid = patch->>'cid';
+        if t.id is not null then return jsonb_build_object('ok', true, 'task', a100_task(t), 'version', a100_ver(), 'dup', true); end if;
+      end if;
       perform a100_check('phase', coalesce(patch->>'phase', ''));
       perform a100_check('title', trim(coalesce(patch->>'title', '')));
       perform a100_check('priority', coalesce(patch->>'priority', ''));
@@ -361,21 +701,25 @@ begin
       letter := coalesce(jsonb_build_object('تجهيز', 'A', '1. التشويق', 'B', '2. الإعلان', 'C', '3. الحكاية', 'D',
                   '4. يوم الحفل', 'E', '5. الإرث', 'F', 'أفكار مقترحة', 'G')->>(patch->>'phase'), 'N');
       select coalesce(max((substring(id from '^[A-Z]+(\d+)$'))::int), 0) + 1 into n from tasks where id ~ ('^' || letter || '\d+$');
-      insert into tasks (id, phase, assignee, role, title, priority, due, publish, needs, status, notes, sup_note, co, sort)
+      insert into tasks (id, phase, assignee, role, title, priority, due, publish, needs, status, notes, sup_note, co, sort, cid, checklist)
       values (letter || n, patch->>'phase', v, coalesce((select title from members where name = v), ''), left(trim(patch->>'title'), 3000),
               coalesce(nullif(patch->>'priority', ''), '2 - مهمة'), a100_date(patch->>'due'), a100_date(patch->>'publish'),
               left(coalesce(patch->>'needs', ''), 3000), coalesce(nullif(patch->>'status', ''), 'لم تبدأ'), left(coalesce(patch->>'notes', ''), 3000),
               case when sup then left(coalesce(patch->>'supNote', ''), 3000) else '' end,
               case when sup then array_remove(a100_names(patch->'with'), v) else '{}' end,
-              (select coalesce(max(sort), 0) + 1 from tasks))
+              (select coalesce(max(sort), 0) + 1 from tasks), nullif(patch->>'cid', ''),
+              case when patch ? 'checklist' then a100_checklist(patch->'checklist') else '[]'::jsonb end)
       returning * into t;
       perform a100_log(me.name, 'إضافة', t.id, 'المهمة', '', t.title);
+      perform a100_notify(array[t.assignee] || t.co, 'assign', t.id, me.name, me.name || ' أضاف لك مهمة جديدة ' || t.id || ': ' || left(t.title, 90));
+      perform a100_push_flush();
       return jsonb_build_object('ok', true, 'task', a100_task(t), 'version', a100_bump());
 
     when 'deleteTask' then
       if not sup then perform a100_fail('forbidden', 'هذا الإجراء متاح للمشرفين فقط'); end if;
       delete from tasks where id = b->>'id' returning * into t;
       if t.id is null then perform a100_fail('not_found', 'المهمة غير موجودة'); end if;
+      delete from notifications where task_id = t.id;
       perform a100_log(me.name, 'حذف', t.id, 'المهمة', t.title, '');
       return jsonb_build_object('ok', true, 'version', a100_bump());
 
@@ -410,8 +754,10 @@ begin
 
     when 'users' then
       if not sup then perform a100_fail('forbidden', 'هذا الإجراء متاح للمشرفين فقط'); end if;
-      return jsonb_build_object('ok', true, 'users', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'title', title, 'role', role,
-        'active', active, 'mustChange', must_change, 'lastLogin', coalesce(to_jsonb(last_login) #>> '{}', '')) order by sort, name), '[]') from members));
+      return jsonb_build_object('ok', true, 'users', (select coalesce(jsonb_agg(jsonb_build_object('name', u.name, 'title', u.title, 'role', u.role,
+        'active', u.active, 'mustChange', u.must_change, 'lastLogin', a100_ts(u.last_login), 'phone', u.phone,
+        'lastAction', coalesce((select a100_ts(max(x.at)) from activity x where x.by = u.name), ''),
+        'devices', (select count(*) from push_subs s where s.name = u.name)) order by u.sort, u.name), '[]') from members u));
 
     when 'resetPassword' then
       if not sup then perform a100_fail('forbidden', 'هذا الإجراء متاح للمشرفين فقط'); end if;
@@ -453,11 +799,132 @@ begin
       if not sup and t.assignee <> me.name and not me.name = any(t.co) then
         perform a100_fail('forbidden', 'المحادثة لأصحاب المهمة والمشرفين');
       end if;
+      if coalesce(b->>'cid', '') <> '' and exists (select 1 from messages where cid = b->>'cid') then
+        return jsonb_build_object('ok', true, 'id', t.id, 'messages', a100_messages(t.id), 'version', a100_ver(), 'dup', true);
+      end if;
       v := left(trim(coalesce(b->>'text', '')), 1500);
       if v = '' then perform a100_fail('bad_value', 'اكتب الرسالة أولًا'); end if;
-      insert into messages (task_id, by, text) values (t.id, me.name, v);
+      insert into messages (task_id, by, text, cid) values (t.id, me.name, v, nullif(b->>'cid', ''));
       perform a100_log(me.name, 'رسالة', t.id, 'المحادثة', '', left(v, 120));
+      -- @mentions get their own notice; everyone else on the thread gets one collapsed chat notice
+      names := array(select x.name from members x where x.active and x.role <> 'client' and x.name <> me.name and strpos(v, '@' || x.name) > 0);
+      perform a100_notify(names, 'mention', t.id, me.name, me.name || ' في ' || t.id || ': ' || left(v, 140));
+      perform a100_notify(array(select distinct y from unnest(array[t.assignee] || t.co || array(select distinct z.by from messages z where z.task_id = t.id)) y
+                                 where not y = any(names)), 'chat', t.id, me.name, me.name || ' في ' || t.id || ': ' || left(v, 140));
+      perform a100_push_flush();
       return jsonb_build_object('ok', true, 'id', t.id, 'messages', a100_messages(t.id), 'version', a100_bump());
+
+    when 'notifications' then
+      return jsonb_build_object('ok', true, 'unread', (select count(*) from notifications where to_name = me.name and not read),
+        'items', (select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'at', z.at, 'kind', z.kind, 'task', coalesce(z.task_id, ''), 'by', z.by,
+                    'text', z.text, 'read', z.read) order by z.at desc, z.id desc), '[]')
+                    from (select * from notifications where to_name = me.name order by at desc, id desc limit 60) z));
+
+    when 'readNotifications' then
+      if coalesce((b->>'all')::boolean, false) then
+        update notifications set read = true where to_name = me.name and not read;
+      elsif coalesce(b->>'task', '') <> '' then
+        update notifications set read = true where to_name = me.name and not read and task_id = b->>'task';
+      else
+        update notifications set read = true where to_name = me.name and not read
+           and id in (select (x)::bigint from jsonb_array_elements_text(coalesce(b->'ids', '[]'::jsonb)) x);
+      end if;
+      return jsonb_build_object('ok', true, 'unread', (select count(*) from notifications where to_name = me.name and not read));
+
+    when 'postAnnouncement' then
+      if not sup then perform a100_fail('forbidden', 'التعميمات للمشرفين فقط'); end if;
+      v := left(trim(coalesce(b->>'text', '')), 1000);
+      if v = '' then perform a100_fail('bad_value', 'اكتب نص التعميم أولًا'); end if;
+      insert into announcements (by, text) values (me.name, v) returning id into n;
+      perform a100_log(me.name, 'تعميم', '', 'تعميم', '', left(v, 160));
+      perform a100_notify(array(select name from members where active and role <> 'client'), 'announce', null, me.name, me.name || ': ' || left(v, 160));
+      perform a100_push_flush();
+      return jsonb_build_object('ok', true, 'id', n, 'version', a100_bump());
+
+    when 'deleteAnnouncement' then
+      if not sup then perform a100_fail('forbidden', 'التعميمات للمشرفين فقط'); end if;
+      update announcements set active = false where id = (b->>'id')::int;
+      return jsonb_build_object('ok', true, 'version', a100_bump());
+
+    when 'setPhone' then
+      v := coalesce(nullif(trim(b->>'name'), ''), me.name);
+      if v <> me.name and not sup then perform a100_fail('forbidden', 'تعدّل رقمك فقط'); end if;
+      update members set phone = a100_phone(b->>'phone') where name = v returning * into m;
+      if m.name is null then perform a100_fail('not_found', 'العضو غير موجود'); end if;
+      return jsonb_build_object('ok', true, 'name', m.name, 'phone', m.phone);
+
+    when 'logReminder' then
+      if not sup then perform a100_fail('forbidden', 'هذا الإجراء متاح للمشرفين فقط'); end if;
+      perform a100_log(me.name, 'تذكير', coalesce(b->>'name', ''), coalesce(nullif(b->>'via', ''), 'واتساب'), '', left(coalesce(b->>'text', ''), 200));
+      return jsonb_build_object('ok', true, 'version', a100_bump());
+
+    when 'subscribePush' then
+      if coalesce(b#>>'{sub,endpoint}', '') !~ '^https://' or coalesce(b#>>'{sub,keys,p256dh}', '') = '' or coalesce(b#>>'{sub,keys,auth}', '') = '' then
+        perform a100_fail('bad_value', 'اشتراك الإشعارات غير صالح');
+      end if;
+      insert into push_subs (endpoint, name, p256dh, auth, ua)
+      values (b#>>'{sub,endpoint}', me.name, b#>>'{sub,keys,p256dh}', b#>>'{sub,keys,auth}', left(coalesce(b->>'ua', ''), 200))
+      on conflict (endpoint) do update set name = excluded.name, p256dh = excluded.p256dh, auth = excluded.auth, ua = excluded.ua, at = now();
+      delete from push_subs where name = me.name and endpoint not in (select endpoint from push_subs where name = me.name order by at desc limit 6);
+      return jsonb_build_object('ok', true, 'pushOn', a100_push_on(), 'devices', (select count(*) from push_subs where name = me.name));
+
+    when 'unsubscribePush' then
+      delete from push_subs where endpoint = b->>'endpoint' and name = me.name;
+      return jsonb_build_object('ok', true);
+
+    when 'testPush' then
+      perform a100_notify(array[me.name], 'test', null, '', 'وصلت الإشعارات إلى هذا الجهاز ✅ ستصلك هنا المهام الجديدة والرسائل والتذكيرات.');
+      n := a100_push_flush();
+      return jsonb_build_object('ok', true, 'sent', n, 'pushOn', a100_push_on(), 'devices', (select count(*) from push_subs where name = me.name), 'version', a100_bump());
+
+    when 'notes' then
+      return jsonb_build_object('ok', true, 'notes', (select coalesce(jsonb_agg(a100_note(x) order by x.pinned desc, x.updated_at desc), '[]')
+                                                        from notes x where x.owner = me.name and not x.deleted));
+
+    when 'saveNote' then
+      patch := coalesce(b->'note', '{}'::jsonb);
+      v := coalesce(nullif(trim(patch->>'id'), ''), gen_random_uuid()::text);
+      if length(v) > 64 then perform a100_fail('bad_value', 'معرّف غير صالح'); end if;
+      select * into nt from notes where id = v;
+      if nt.id is not null and nt.owner <> me.name then perform a100_fail('forbidden', 'هذه الملاحظة ليست لك'); end if;
+      tmp := left(coalesce(patch->>'text', ''), 4000);
+      if nt.id is null and trim(tmp) = '' then perform a100_fail('bad_value', 'اكتب الملاحظة أولًا'); end if;
+      if nt.id is null and (select count(*) from notes where owner = me.name and not deleted) >= 2000 then
+        perform a100_fail('bad_value', 'وصلت إلى الحد الأقصى للملاحظات (2000). احذف القديم أولًا');
+      end if;
+      if coalesce(patch->>'taskId', '') <> '' and not exists (select 1 from tasks where id = patch->>'taskId') then patch := jsonb_set(patch, '{taskId}', '""'); end if;
+      insert into notes (id, owner, text, task_id, pinned, done, color, remind_at)
+      values (v, me.name, tmp, nullif(patch->>'taskId', ''), coalesce((patch->>'pinned')::boolean, false), coalesce((patch->>'done')::boolean, false),
+              left(coalesce(patch->>'color', ''), 20), nullif(patch->>'remindAt', '')::timestamptz)
+      on conflict (id) do update set
+        text      = case when patch ? 'text' then excluded.text else notes.text end,
+        task_id   = case when patch ? 'taskId' then excluded.task_id else notes.task_id end,
+        pinned    = case when patch ? 'pinned' then excluded.pinned else notes.pinned end,
+        done      = case when patch ? 'done' then excluded.done else notes.done end,
+        color     = case when patch ? 'color' then excluded.color else notes.color end,
+        remind_at = case when patch ? 'remindAt' then excluded.remind_at else notes.remind_at end,
+        reminded  = case when patch ? 'remindAt' then false else notes.reminded end,
+        deleted   = case when patch ? 'deleted' then coalesce((patch->>'deleted')::boolean, false) else notes.deleted end,
+        updated_at = now()
+      returning * into nt;
+      return jsonb_build_object('ok', true, 'note', a100_note(nt));
+
+    when 'deleteNote' then
+      update notes set deleted = true, updated_at = now() where id = b->>'id' and owner = me.name;
+      return jsonb_build_object('ok', true);
+
+    when 'report' then
+      return jsonb_build_object('ok', true,
+        'days', (select coalesce(jsonb_agg(jsonb_build_object('d', d, 'n', c) order by d), '[]')
+                   from (select to_char((at at time zone 'Asia/Riyadh')::date, 'YYYY-MM-DD') d, count(*) c
+                           from activity where at > now() - interval '60 days' group by 1) q),
+        'people', (select coalesce(jsonb_object_agg(by, c), '{}') from (select by, count(*) c from activity where at > now() - interval '7 days' group by by) q),
+        'doneDays', (select coalesce(jsonb_agg(jsonb_build_object('d', d, 'n', c) order by d), '[]')
+                       from (select to_char((first_done at time zone 'Asia/Riyadh')::date, 'YYYY-MM-DD') d, count(*) c
+                               from (select ref, min(at) first_done from activity where field = 'الحالة' and to_v = 'منجزة' group by ref) f
+                              group by 1) q),
+        'messages', (select count(*) from messages),
+        'reminders', (select count(*) from activity ac where ac.action = 'تذكير' and ac.at > now() - interval '7 days'));
 
     else
       perform a100_fail('bad_action', 'طلب غير معروف');
@@ -490,6 +957,17 @@ begin
     return next;
   end loop;
   perform a100_bump();
+end $$;
+
+-- ------------------------------------------------------------------ schedules (pg_cron, free)
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('a100-daily', '0 5 * * *', 'select public.a100_daily_digest()');      -- 8:00 جدة
+    perform cron.schedule('a100-due', '0 11 * * *', 'select public.a100_due_today()');          -- 2:00 ظهراً جدة
+    perform cron.schedule('a100-notes', '*/5 * * * *', 'select public.a100_note_reminders()');  -- تذكيرات الملاحظات
+  end if;
+exception when others then raise notice 'cron: %', sqlerrm;
 end $$;
 
 -- ------------------------------------------------------------------ permissions

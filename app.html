@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>المئوية · تطبيق الفريق</title>
+  <meta name="description" content="مهامي وملاحظاتي الخاصة وتنبيهات حملة مئوية العمل البلدي في جدة، على الجوال وحتى بدون إنترنت.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1d1452">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="المئوية">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Maven+Pro:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <link rel="stylesheet" href="assets/css/v2.css">
+  <link rel="stylesheet" href="assets/css/mobile.css">
+  <script>
+    try { const t = localStorage.getItem('a100.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body class="m">
+  <div id="m-splash" class="m-splash" aria-hidden="true">
+    <svg class="m-100" viewBox="0 0 132 64"><defs><linearGradient id="m100s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3a1"/><stop offset=".5" stop-color="#d9b04a"/><stop offset="1" stop-color="#9b7426"/></linearGradient></defs><text x="66" y="54" text-anchor="middle" fill="url(#m100s)">100</text></svg>
+    <span class="spinner"></span>
+  </div>
+
+  <header id="m-top" class="m-top"></header>
+  <div id="m-ptr" class="m-ptr" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></div>
+  <main id="m-view" class="m-view" tabindex="-1"></main>
+  <nav id="m-tabs" class="m-tabs" aria-label="التنقل"></nav>
+
+  <div id="m-sheet" class="m-sheet" hidden>
+    <div class="m-scrim" data-close></div>
+    <section class="m-panel" role="dialog" aria-modal="true" aria-label="التفاصيل" tabindex="-1">
+      <div class="m-grab" aria-hidden="true"></div>
+      <div class="m-sheet-in"></div>
+    </section>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <noscript><p style="padding:24px;text-align:center">يحتاج التطبيق إلى تفعيل JavaScript في المتصفح.</p></noscript>
+  <script type="module" src="assets/js/mobile.js"></script>
+</body>
+</html>

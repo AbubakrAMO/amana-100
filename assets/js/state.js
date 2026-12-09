@@ -13,6 +13,12 @@ export const S = {
   activity: [],
   threads: {}, // task id → { n, last, by }
   lastActivity: '',
+  unread: 0, // notifications for me
+  announcements: [],
+  pushOn: false, // the server can send phone notifications
+  pushKey: '', // public VAPID key for subscribing
+  online: [], // names with the site open right now (Realtime presence)
+  live: false, // Realtime socket connected
   syncedAt: 0,
   sync: 'idle', // idle | ok | saving | error | offline
   loaded: false,
@@ -44,3 +50,11 @@ export const seenAt = (id) => read('a100.seen', {})[id] || '';
 export const markSeen = (id, at) => { const m = read('a100.seen', {}); m[id] = at || new Date().toISOString(); write('a100.seen', m); };
 export const unread = (id) => { const th = S.threads[id]; return !!th && th.by !== S.me?.name && th.last > seenAt(id); };
 export const canAdd = () => S.scope === 'full' && !!S.me && S.me.role !== 'client';
+
+/** small per-browser preferences */
+const PREF_DEFAULT = { sound: true, desk: true, motion: true };
+export const prefs = {
+  get: (k) => ({ ...PREF_DEFAULT, ...read('a100.prefs', {}) })[k],
+  set: (k, v) => write('a100.prefs', { ...PREF_DEFAULT, ...read('a100.prefs', {}), [k]: v }),
+};
+export const store = { read, write };

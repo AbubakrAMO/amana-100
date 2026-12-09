@@ -8,6 +8,7 @@ import { icon } from '../icons.js';
 import { sqRing, sectionHead, roleBadge, statusPill, statusStack, lockedNote, empty } from './common.js';
 import { describeActivity } from '../ui.js';
 import { tickCountdown } from '../fx.js';
+import { announceBar } from '../notify.js';
 
 let timer = 0;
 
@@ -19,6 +20,7 @@ export const home = {
     const s = stats(S.tasks);
     return `
       ${hero(s, full)}
+      ${full && S.announcements?.length ? `<div class="wrap ann-wrap">${announceBar()}</div>` : ''}
       <section class="band" id="route">${metro()}</section>
       <section class="band alt" id="team">${team(full)}</section>
       <section class="band" id="load">${heat()}</section>

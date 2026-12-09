@@ -3,16 +3,19 @@ import { icon } from './icons.js';
 import { S } from './state.js';
 
 /* ---------- toasts ---------- */
-export function toast(msg, type = 'ok', ms = 3400) {
+/** action: { label, run } adds a button (e.g. «تراجع») */
+export function toast(msg, type = 'ok', ms = 3400, action = null) {
   const box = $('#toasts');
   if (!box) return;
   const el = document.createElement('div');
   el.className = `toast t-${type}`;
   el.setAttribute('role', type === 'err' ? 'alert' : 'status');
-  el.innerHTML = `${icon(type === 'err' ? 'alert' : type === 'info' ? 'sync' : 'check')}<span>${esc(msg)}</span>`;
+  el.innerHTML = `${icon(type === 'err' ? 'alert' : type === 'info' ? 'sync' : type === 'gold' ? 'sparkle' : 'check')}<span>${esc(msg)}</span>${action ? `<button type="button" class="toast-act">${esc(action.label)}</button>` : ''}`;
   box.append(el);
+  const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 450); };
+  if (action) el.querySelector('.toast-act').addEventListener('click', () => { close(); action.run(); });
   requestAnimationFrame(() => el.classList.add('in'));
-  setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 450); }, ms);
+  setTimeout(close, action ? Math.max(ms, 6000) : ms);
 }
 
 /* ---------- modal dialogs ----------
@@ -95,8 +98,13 @@ export function describeActivity(a) {
     case 'كلمة مرور': return `أعاد تعيين كلمة مرور ${a.id}`;
     case 'تعديل عضو': return `عدّل صلاحية ${a.id}`;
     case 'رسالة': return `كتب في محادثة ${what}: «${(a.to || '').slice(0, 60)}»`;
+    case 'تعميم': return `نشر تعميماً: «${(a.to || '').slice(0, 70)}»`;
+    case 'تذكير': return `أرسل تذكيراً إلى ${a.id} عبر ${a.field || 'واتساب'}`;
     default:
       if (/ملاحظات المشرف/.test(a.field)) return `ترك ملاحظة مشرف على ${what}`;
+      if (/قائمة التحقق/.test(a.field)) return `حدّث قائمة التحقق في ${what}${a.to ? ` (${a.to})` : ''}`;
+      if (/رابط التسليم/.test(a.field)) return a.to ? `أرفق رابط التسليم في ${what}` : `أزال رابط التسليم من ${what}`;
+      if (/التعثّر/.test(a.field)) return a.to ? `أبلغ عن تعثّر في ${what}: «${a.to.slice(0, 60)}»` : `رفع علامة التعثّر عن ${what}`;
       if (/المشاركون/.test(a.field)) return `حدّث المشاركين في ${what}${a.to ? `: ${a.to}` : ''}`;
       if (/الحالة/.test(a.field)) return `نقل ${what} إلى «${a.to}»`;
       if (/المسؤول|الموظف/.test(a.field)) return `أسند ${what} إلى ${a.to}`;

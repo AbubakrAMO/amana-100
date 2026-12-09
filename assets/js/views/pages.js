@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { S, isSup, canAdd, isOn } from '../state.js';
+import { S, isSup, canAdd, isOn, canEdit } from '../state.js';
 import {
   esc, today, addDays, isLate, isDone, stats, nTasks, fmtDate, parseISO, MONTHS, WEEKDAYS, phaseMeta, timeAgo,
   STATUS, relDue, isoOf,
@@ -10,6 +10,8 @@ import { memberCard } from './home.js';
 import { login, saveApproval, adminCall, changePassword } from '../actions.js';
 import { modal, toast } from '../ui.js';
 import { MODE, ON_SHEET } from '../api.js';
+import { announceBar } from '../notify.js';
+import { loadNotes, upcomingNotes, fmtRemind } from './notes.js';
 
 const pageHead = (eyebrow, ico, title, sub = '', side = '') => `
   <section class="page-head"><div class="wrap ph-in">
@@ -51,14 +53,66 @@ function personBody(name, mine) {
     </div>`;
 }
 
+/* «خطة اليوم»: what is late, due today and tomorrow, my reminders, and shortcuts */
+const hijri = () => {
+  try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch { return ''; }
+};
+export const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'صباح الخير' : 'مساء الخير'; };
+function notesBlock() {
+  const list = upcomingNotes(3);
+  return list.length ? `<ul class="tp-notes">${list.map((n) => `<li class="${new Date(n.remindAt) < new Date() ? 'due' : ''}"><a href="#/notes">${icon('clock')}<span>${esc(n.text.slice(0, 70))}</span><small>${fmtRemind(n.remindAt)}</small></a></li>`).join('')}</ul>`
+    : `<p class="muted small">لا تذكيرات قادمة. <a href="#/notes">ملاحظاتي الخاصة</a></p>`;
+}
+function todayPlan(name) {
+  const t0 = today();
+  const d = parseISO(t0);
+  const mine = S.tasks.filter((t) => isOn(t, name) && !isDone(t));
+  const late = mine.filter((t) => isLate(t)).sort((a, b) => (a.due < b.due ? -1 : 1));
+  const now = mine.filter((t) => t.due === t0);
+  const tom = mine.filter((t) => t.due === addDays(t0, 1));
+  const focus = [...late, ...now, ...tom].slice(0, 6);
+  const next = mine.filter((t) => t.due > addDays(t0, 1)).sort((a, b) => (a.due < b.due ? -1 : 1))[0];
+  const left = Math.max(0, Math.round((new Date(CONFIG.CEREMONY) - Date.now()) / 864e5));
+  const doneToday = S.tasks.filter((t) => isOn(t, name) && isDone(t) && t.doneAt && t.doneAt.slice(0, 10) === t0).length;
+  const row = (t) => `<li class="${isLate(t) ? 'late' : ''}" data-open="${esc(t.id)}" tabindex="0" style="--c:${phaseMeta(t.phase).color}">
+      ${canEdit(t) ? `<button class="tp-adv" data-advance="${esc(t.id)}" title="الخطوة التالية: ${esc(t.status === 'لم تبدأ' ? 'قيد التنفيذ' : t.status === 'قيد التنفيذ' ? 'مراجعة واعتماد' : 'منجزة')}" aria-label="نقل ${esc(t.id)} للحالة التالية">${icon('check')}</button>` : ''}
+      <span class="tid">${esc(t.id)}</span><p>${esc(t.title)}</p><small class="${isLate(t) ? 'bad' : ''}">${relDue(t)} · ${esc(t.status)}</small>
+    </li>`;
+  return `<section class="today-plan rv">
+    <div class="tp-date">
+      <b>${WEEKDAYS[d.getDay()]}</b><span class="tp-day">${d.getDate()} ${MONTHS[d.getMonth()]}</span><small>${hijri()}</small>
+      <span class="tp-left">${icon('timer')}باقي <b>${left}</b> يوماً على الحفل</span>
+      ${doneToday ? `<span class="tp-done">${icon('sparkle')}أنجزت اليوم ${doneToday}</span>` : ''}
+    </div>
+    <div class="tp-focus">
+      <h2>${icon('today')}خطة اليوم</h2>
+      ${focus.length ? `<ol>${focus.map(row).join('')}</ol>` : `<p class="tp-free">${icon('check')}لا شيء مستحق اليوم أو غداً.${next ? ` التالي: <a href="#/t/${esc(next.id)}">${esc(next.id)}</a> ${relDue(next)}.` : ''}</p>`}
+    </div>
+    <aside class="tp-side">
+      <h3>${icon('note')}تذكيراتي</h3>
+      <div data-tp-notes>${notesBlock()}</div>
+      <div class="tp-tiles">
+        <button type="button" data-quick-note>${icon('note')}<span>ملاحظة سريعة</span></button>
+        <a href="app.html">${icon('phone')}<span>تطبيق الجوال</span></a>
+        <a href="#/settings">${icon('bell')}<span>الإشعارات</span></a>
+      </div>
+    </aside>
+  </section>`;
+}
+
 export const me = {
   title: 'مهامي',
   private: true,
   render() {
     const m = S.me;
     const title = S.team.find((x) => x.name === m.name)?.title || m.title || '';
-    return pageHead('مهامي', 'target', `أهلاً ${esc(m.name)}`, `${esc(title)} · ${m.role === 'supervisor' ? 'مشرف: تعدّل وتوزّع كل المهام' : m.role === 'client' ? 'حساب عرض' : 'تعدّل مهامك وتضيف مهام لنفسك'}`,
-      canAdd() ? `<button class="btn primary shine" data-new>${icon('plus')}مهمة جديدة</button>` : '') + personBody(m.name, true);
+    return pageHead('مهامي', 'target', `${greeting()}، ${esc(m.name.split(' ')[0])}`, `${esc(title)} · ${m.role === 'supervisor' ? 'مشرف: تعدّل وتوزّع كل المهام' : m.role === 'client' ? 'حساب عرض' : 'تعدّل مهامك وتضيف مهام لنفسك'}`,
+      canAdd() ? `<button class="btn primary shine" data-new>${icon('plus')}مهمة جديدة</button>` : '')
+      + `<div class="wrap">${announceBar()}${m.role !== 'client' ? todayPlan(m.name) : ''}</div>` + personBody(m.name, true);
+  },
+  mount(root) {
+    loadNotes().then(() => { const b = root.querySelector('[data-tp-notes]'); if (b) b.innerHTML = notesBlock(); });
+    root.querySelector('[data-quick-note]')?.addEventListener('click', () => document.dispatchEvent(new CustomEvent('a100:note', { detail: {} })));
   },
   soft: null,
 };
