@@ -1,0 +1,97 @@
+// Motion layer: edge shine that follows the pointer, scroll reveals, count-ups, hero tilt.
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const scrollTimeline = CSS.supports?.('animation-timeline: view()');
+const counted = new Set();
+document.documentElement.classList.toggle('sdl', !!scrollTimeline && !reduce.matches);
+
+/** pointer position inside every .shine card → --mx/--my (drives the border spotlight + inner glow) */
+export function initPointer() {
+  let raf = 0, last = null;
+  document.addEventListener('pointermove', (e) => {
+    last = e;
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const el = last.target.closest?.('.shine');
+      if (el) {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', `${last.clientX - r.left}px`);
+        el.style.setProperty('--my', `${last.clientY - r.top}px`);
+      }
+      const hero = last.target.closest?.('.hero');
+      if (hero && !reduce.matches) {
+        const r = hero.getBoundingClientRect();
+        const x = (last.clientX - r.left) / r.width, y = (last.clientY - r.top) / r.height;
+        hero.style.setProperty('--hx', `${x * 100}%`);
+        hero.style.setProperty('--hy', `${y * 100}%`);
+        hero.style.setProperty('--tx', (x - 0.5).toFixed(3));
+        hero.style.setProperty('--ty', (y - 0.5).toFixed(3));
+      }
+    });
+  }, { passive: true });
+}
+
+let io;
+/** reveal on scroll: native scroll-driven CSS where supported, IntersectionObserver otherwise */
+export function enhance(root = document) {
+  if (!scrollTimeline || reduce.matches) {
+    io ||= new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    root.querySelectorAll('.rv:not(.in)').forEach((el) => io.observe(el));
+  }
+  root.querySelectorAll('[data-count]').forEach(countUp);
+  root.querySelectorAll('[data-stagger]').forEach((g) => [...g.children].forEach((c, i) => c.style.setProperty('--i', i)));
+}
+
+let cio;
+function countUp(el) {
+  const key = el.dataset.key || '';
+  const to = Number(el.dataset.count) || 0;
+  const suffix = el.dataset.suffix || '';
+  if (reduce.matches || (key && counted.has(key + ':' + to))) { el.textContent = to + suffix; return; }
+  el.textContent = '0' + suffix;
+  cio ||= new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    cio.unobserve(e.target);
+    run(e.target);
+  }), { threshold: 0.4 });
+  cio.observe(el);
+  function run(t) {
+    const target = Number(t.dataset.count) || 0;
+    const k = (t.dataset.key || '') + ':' + target;
+    const t0 = performance.now(), dur = 1300;
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      const v = Math.round(target * (1 - Math.pow(2, -10 * p)));
+      t.textContent = (p >= 1 ? target : v) + (t.dataset.suffix || '');
+      if (p < 1) requestAnimationFrame(step); else if (t.dataset.key) counted.add(k);
+    };
+    requestAnimationFrame(step);
+  }
+}
+
+/** live countdown digits */
+export function tickCountdown(root, target) {
+  const box = root.querySelector('[data-countdown]');
+  if (!box) return;
+  const set = (k, v) => {
+    const el = box.querySelector(`[data-u="${k}"]`);
+    if (!el) return;
+    const s = String(v).padStart(2, '0');
+    if (el.textContent !== s) {
+      el.textContent = s;
+      el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip');
+    }
+  };
+  const ms = Math.max(0, target - Date.now());
+  set('d', Math.floor(ms / 864e5));
+  set('h', Math.floor((ms % 864e5) / 36e5));
+  set('m', Math.floor((ms % 36e5) / 6e4));
+  set('s', Math.floor((ms % 6e4) / 1e3));
+  box.classList.toggle('over', ms === 0);
+}
+
+/** view transitions between pages (falls back to an instant swap) */
+export function transition(fn) {
+  if (!document.startViewTransition || reduce.matches) { fn(); return; }
+  document.startViewTransition(fn);
+}

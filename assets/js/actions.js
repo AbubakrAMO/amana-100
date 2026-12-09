@@ -1,0 +1,230 @@
+import { S, setSession, hooks } from './state.js';
+import { api, MODE } from './api.js';
+import { toast, modal, setSync, describeActivity, closeDrawer } from './ui.js';
+import { esc } from './util.js';
+
+let inflight = null;
+
+function apply(d) {
+  const prevVer = S.version;
+  const prevTop = S.activity[0]?.at || '';
+  S.version = d.version;
+  S.tasks = d.tasks || [];
+  S.team = d.team || [];
+  S.approvals = d.approvals || [];
+  if (d.lists) S.lists = d.lists;
+  S.scope = d.scope;
+  if (d.scope === 'full') {
+    S.activity = d.activity || [];
+    S.threads = d.threads || {};
+    S.lastActivity = S.activity[0]?.at || '';
+    if (d.me) { S.me = d.me; setSession(S.token, d.me); }
+  } else {
+    S.activity = [];
+    S.lastActivity = d.lastActivity || '';
+  }
+  S.loaded = true;
+  S.syncedAt = Date.now();
+  setSync(MODE === 'demo' ? 'demo' : 'ok');
+  if (prevVer && prevVer !== d.version && d.scope === 'full') {
+    const fresh = S.activity.filter((a) => a.at > prevTop && a.by !== S.me?.name);
+    if (fresh.length) toast(`${fresh[0].by}: ${describeActivity(fresh[0])}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ''}`, 'info', 5000);
+  }
+  hooks.rerender({ soft: true });
+  if (prevVer !== d.version) document.dispatchEvent(new CustomEvent('a100:synced'));
+}
+
+/** pull everything again (full data when signed in, the public summary otherwise) */
+export function refresh() {
+  if (inflight) return inflight;
+  inflight = (async () => {
+    try {
+      if (S.token) apply(await api.call('data', { token: S.token }));
+      else apply(await api.public());
+    } catch (e) {
+      if (e.code === 'auth') { logout(true); return; }
+      setSync('offline');
+      if (!S.loaded) hooks.rerender({ soft: true });
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+
+export async function poll() {
+  if (document.hidden || MODE === 'unset') return;
+  try {
+    const p = await api.ping();
+    if (p.version !== S.version) await refresh();
+    else { S.syncedAt = Date.now(); setSync(MODE === 'demo' ? 'demo' : 'ok'); }
+  } catch {
+    setSync('offline');
+  }
+}
+
+let soon;
+const refreshSoon = () => { clearTimeout(soon); soon = setTimeout(refresh, 1200); };
+
+/* ---------- session ---------- */
+export async function login(name, password) {
+  const r = await api.call('login', { name, password });
+  setSession(r.token, r.user);
+  await refresh();
+  toast(`أهلاً ${r.user.name}`);
+  if (r.user.mustChange) await changePassword({ forced: true, old: password });
+}
+
+export function logout(expired = false) {
+  setSession('', null);
+  S.scope = 'none';
+  S.activity = [];
+  closeDrawer();
+  if (expired) toast('انتهت الجلسة، سجّل الدخول من جديد', 'info');
+  location.hash = '#/';
+  refresh();
+}
+
+export async function changePassword({ forced = false, old = '' } = {}) {
+  const res = await modal({
+    title: forced ? 'اختر كلمة مرور خاصة بك' : 'تغيير كلمة المرور',
+    body: `${forced ? '<p class="muted">دخلت بكلمة مرور مؤقتة من المشرف. اختر كلمة مرور خاصة بك لتكمل.</p>' : ''}
+      <label class="field" ${forced && old ? 'hidden' : ''}><span>كلمة المرور الحالية</span><input type="password" name="old" autocomplete="current-password" value="${esc(old)}"></label>
+      <label class="field"><span>كلمة المرور الجديدة</span><input type="password" name="pw" autocomplete="new-password" minlength="6" required></label>
+      <label class="field"><span>أعد كتابتها</span><input type="password" name="pw2" autocomplete="new-password" required></label>`,
+    actions: [{
+      label: 'حفظ', primary: true,
+      validate: (f) => (f.pw.value.length < 6 ? 'يجب ألا تقل كلمة المرور عن 6 أحرف' : f.pw.value !== f.pw2.value ? 'الكلمتان غير متطابقتين' : ''),
+      value: (f) => ({ old: f.old.value, pw: f.pw.value }),
+    }, ...(forced ? [] : [{ label: 'إلغاء', value: null }])],
+  });
+  if (!res) { if (forced) toast('تقدر تغيّرها لاحقاً من قائمة حسابك', 'info'); return; }
+  try {
+    const r = await api.call('setPassword', { token: S.token, old: res.old, password: res.pw });
+    setSession(r.token, r.user);
+    toast('تم حفظ كلمة المرور');
+  } catch (e) {
+    toast(e.message, 'err');
+    if (forced) changePassword({ forced, old: '' });
+  }
+}
+
+/* ---------- tasks ---------- */
+export async function saveTask(id, patch, { force = false, quiet = false } = {}) {
+  const t = S.tasks.find((x) => x.id === id);
+  if (!t) return false;
+  const keys = Object.keys(patch).filter((k) => String(patch[k] ?? '') !== String(t[k] ?? ''));
+  if (!keys.length) return true;
+  const clean = Object.fromEntries(keys.map((k) => [k, patch[k]]));
+  const base = Object.fromEntries(keys.map((k) => [k, t[k] ?? '']));
+  const before = { ...t };
+  Object.assign(t, clean);
+  hooks.rerender({ soft: true });
+  setSync('saving');
+  try {
+    const r = await api.call('updateTask', { token: S.token, id, patch: clean, base, force });
+    if (r.error === 'conflict') {
+      Object.assign(t, r.task);
+      hooks.rerender({ soft: true });
+      setSync(MODE === 'demo' ? 'demo' : 'ok');
+      const LBL = { status: 'الحالة', title: 'المهمة', due: 'موعد التسليم', publish: 'موعد النشر', notes: 'الملاحظات', assignee: 'المسؤول', priority: 'الأولوية', phase: 'المرحلة', needs: 'يحتاج إلى' };
+      const rows = r.fields.map((k) => `<tr><th>${LBL[k] || k}</th><td>${esc(r.task[k] || '—')}</td><td>${esc(clean[k] || '—')}</td></tr>`).join('');
+      const pick = await modal({
+        title: 'تعديل متزامن',
+        body: `<p>عدّل شخص آخر هذه المهمة قبل لحظات. أيّ نسخة نعتمد؟</p><table class="mini"><thead><tr><th></th><th>المحفوظ الآن</th><th>تعديلك</th></tr></thead><tbody>${rows}</tbody></table>`,
+        actions: [{ label: 'اعتمد تعديلي', value: 'mine', primary: true }, { label: 'أبقِ المحفوظ', value: 'theirs' }],
+      });
+      if (pick === 'mine') return saveTask(id, clean, { force: true });
+      return false;
+    }
+    Object.assign(t, r.task);
+    setSync(MODE === 'demo' ? 'demo' : 'ok');
+    S.syncedAt = Date.now();
+    if (!quiet) toast(MODE === 'demo' ? 'تم الحفظ (معاينة محلية)' : 'تم الحفظ');
+    hooks.rerender({ soft: true });
+    refreshSoon();
+    return true;
+  } catch (e) {
+    Object.assign(t, before);
+    hooks.rerender({ soft: true });
+    setSync('error');
+    toast(e.message, 'err', 5000);
+    return false;
+  }
+}
+
+export async function createTask(task) {
+  setSync('saving');
+  try {
+    const r = await api.call('addTask', { token: S.token, task });
+    S.tasks.push(r.task);
+    setSync(MODE === 'demo' ? 'demo' : 'ok');
+    toast(`أُضيفت المهمة ${r.task.id}`);
+    hooks.rerender({ soft: true });
+    refreshSoon();
+    return r.task;
+  } catch (e) {
+    setSync('error');
+    toast(e.message, 'err', 5000);
+    return null;
+  }
+}
+
+export async function removeTask(id) {
+  setSync('saving');
+  try {
+    await api.call('deleteTask', { token: S.token, id });
+    S.tasks = S.tasks.filter((x) => x.id !== id);
+    setSync(MODE === 'demo' ? 'demo' : 'ok');
+    toast(`حُذفت المهمة ${id}`);
+    hooks.rerender({ soft: true });
+    refreshSoon();
+    return true;
+  } catch (e) {
+    setSync('error');
+    toast(e.message, 'err');
+    return false;
+  }
+}
+
+export async function saveApproval(a, patch) {
+  const before = { ...a };
+  Object.assign(a, patch);
+  hooks.rerender({ soft: true });
+  setSync('saving');
+  try {
+    await api.call('updateApproval', { token: S.token, row: a.row, item: a.item, patch });
+    setSync(MODE === 'demo' ? 'demo' : 'ok');
+    toast('تم تحديث الاعتماد');
+    refreshSoon();
+  } catch (e) {
+    Object.assign(a, before);
+    hooks.rerender({ soft: true });
+    setSync('error');
+    toast(e.message, 'err');
+  }
+}
+
+export const adminCall = (action, payload = {}) => api.call(action, { token: S.token, ...payload });
+
+/* ---------- task chat ---------- */
+export async function loadThread(id) {
+  try { return (await api.call('thread', { token: S.token, id })).messages || []; }
+  catch (e) { toast(e.message || 'تعذّر تحميل المحادثة', 'err'); return null; }
+}
+export async function sendMessage(id, text) {
+  setSync('saving');
+  try {
+    const r = await api.call('postMessage', { token: S.token, id, text });
+    S.version = r.version;
+    const last = r.messages[r.messages.length - 1];
+    S.threads[id] = { n: r.messages.length, last: last?.at || '', by: last?.by || '' };
+    setSync(MODE === 'demo' ? 'demo' : 'ok');
+    hooks.rerender({ soft: true });
+    return r.messages;
+  } catch (e) {
+    setSync('error');
+    toast(e.message || 'تعذّر إرسال الرسالة', 'err');
+    return null;
+  }
+}

@@ -1,0 +1,10 @@
+# local preview snapshot of the Google Sheet: never publish (task data stays in the sheet)
+data/
+.claude/
+node_modules/
+.DS_Store
+Thumbs.db
+
+# campaign data, never publish
+supabase/seed.sql
+supabase/setup.sql

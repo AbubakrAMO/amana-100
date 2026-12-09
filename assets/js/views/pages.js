@@ -1,0 +1,306 @@
+import { CONFIG } from '../config.js';
+import { S, isSup, canAdd, isOn } from '../state.js';
+import {
+  esc, today, addDays, isLate, isDone, stats, nTasks, fmtDate, parseISO, MONTHS, WEEKDAYS, phaseMeta, timeAgo,
+  STATUS, relDue, isoOf,
+} from '../util.js';
+import { icon } from '../icons.js';
+import { sqRing, taskCard, roleBadge, empty, sectionHead, statusStack, memberTitle } from './common.js';
+import { memberCard } from './home.js';
+import { login, saveApproval, adminCall, changePassword } from '../actions.js';
+import { modal, toast } from '../ui.js';
+import { MODE, ON_SHEET } from '../api.js';
+
+const pageHead = (eyebrow, ico, title, sub = '', side = '') => `
+  <section class="page-head"><div class="wrap ph-in">
+    <div><span class="eyebrow"><b>${icon(ico)}</b>${eyebrow}</span><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${side}
+  </div></section>`;
+
+/* ------------------------------------------------------------------ my tasks */
+function personBody(name, mine) {
+  const t0 = today();
+  const all = S.tasks.filter((t) => isOn(t, name));
+  const s = stats(all);
+  const groups = [
+    ['متأخرة', 'alert', all.filter((t) => isLate(t)), 'bad'],
+    ['اليوم وغداً', 'bolt', all.filter((t) => !isDone(t) && t.due >= t0 && t.due <= addDays(t0, 1)), 'hot'],
+    ['هذا الأسبوع', 'calendar', all.filter((t) => !isDone(t) && t.due > addDays(t0, 1) && t.due <= addDays(t0, 7)), ''],
+    ['لاحقاً', 'clock', all.filter((t) => !isDone(t) && (!t.due || t.due > addDays(t0, 7))), ''],
+    ['منجزة', 'check', all.filter(isDone), 'done'],
+  ];
+  const sort = (l) => l.sort((a, b) => ((a.due || '9') < (b.due || '9') ? -1 : 1));
+  return `
+    <div class="wrap">
+      <div class="me-stats rv">
+        ${sqRing(s.pct, 'xl')}
+        <div class="me-nums">
+          <div><b>${s.total}</b><span>المهام</span></div>
+          <div><b>${s.prog}</b><span>قيد التنفيذ</span></div>
+          <div><b>${s.rev}</b><span>في المراجعة</span></div>
+          <div><b>${s.done}</b><span>منجزة</span></div>
+          <div class="${s.late ? 'bad' : ''}"><b>${s.late}</b><span>متأخرة</span></div>
+        </div>
+        ${statusStack(all)}
+      </div>
+      ${groups.map(([label, ico, list, cls]) => list.length ? `
+        <section class="me-group ${cls}">
+          <h2>${icon(ico)}${label}<span class="count">${list.length}</span></h2>
+          <div class="cards" data-stagger>${sort(list).map((t) => taskCard(t, { showWho: !mine && false, drag: false })).join('')}</div>
+        </section>` : '').join('')}
+      ${!all.length ? empty(mine ? 'لا مهام مسندة لك بعد. أضف مهمتك الأولى.' : 'لا مهام مسندة بعد', 'target') : ''}
+    </div>`;
+}
+
+export const me = {
+  title: 'مهامي',
+  private: true,
+  render() {
+    const m = S.me;
+    const title = S.team.find((x) => x.name === m.name)?.title || m.title || '';
+    return pageHead('مهامي', 'target', `أهلاً ${esc(m.name)}`, `${esc(title)} · ${m.role === 'supervisor' ? 'مشرف: تعدّل وتوزّع كل المهام' : m.role === 'client' ? 'حساب عرض' : 'تعدّل مهامك وتضيف مهام لنفسك'}`,
+      canAdd() ? `<button class="btn primary shine" data-new>${icon('plus')}مهمة جديدة</button>` : '') + personBody(m.name, true);
+  },
+  soft: null,
+};
+
+export const person = {
+  title: 'عضو الفريق',
+  private: true,
+  render(name) {
+    const m = S.team.find((x) => x.name === name);
+    if (!m) return pageHead('الفريق', 'users', 'غير موجود', 'هذا الاسم ليس في الفريق الحالي.');
+    return pageHead('الفريق', 'users', `${roleBadge(m.title, 'lg')} ${esc(m.name)}`, esc(m.title),
+      isSup() ? `<button class="btn primary shine" data-new data-assignee="${esc(m.name)}">${icon('plus')}مهمة لـ${esc(m.name.split(' ')[0])}</button>` : '') + personBody(m.name, false);
+  },
+};
+
+/* ------------------------------------------------------------------ team (public) */
+export const team = {
+  title: 'الفريق',
+  render() {
+    const full = S.scope === 'full';
+    const s = stats(S.tasks);
+    const roles = {};
+    S.team.forEach((m) => { roles[m.title] = (roles[m.title] || 0) + 1; });
+    return pageHead('الفريق', 'users', 'فريق التشغيل', `${S.team.length} متخصصاً · ${nTasks(s.total)} · ${s.pct}٪ إنجاز`) + `
+      <div class="wrap">
+        <div class="roles rv">${Object.entries(roles).map(([r, n]) => `<span class="role-chip">${roleBadge(r, 'xs')}${esc(r)}<b>${n}</b></span>`).join('')}</div>
+        <div class="team-grid big" data-stagger>${S.team.map((m) => memberCard(m, full)).join('')}</div>
+        ${full ? '' : `<p class="center muted">صفحة كل عضو ومهامه التفصيلية متاحة بعد تسجيل الدخول.</p>`}
+      </div>`;
+  },
+};
+
+/* ------------------------------------------------------------------ calendar */
+export const calendar = {
+  title: 'التقويم',
+  private: true,
+  render() {
+    const [a, b] = CONFIG.RANGE;
+    const months = [];
+    for (let d = parseISO(a); d <= parseISO(b); d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(new Date(d.getFullYear(), d.getMonth(), 1));
+    const t0 = today();
+    const cer = CONFIG.CEREMONY.slice(0, 10);
+    const mineOnly = S.ui.calMine;
+    const list = S.tasks.filter((t) => !mineOnly || isOn(t, S.me?.name));
+    return pageHead('التقويم', 'calendar', 'تقويم التسليم والنشر', 'كل مهمة في يوم تسليمها، ونقطة لكل موعد نشر. اضغط أي مهمة لفتحها.',
+      `<label class="tog"><input type="checkbox" data-cal-mine${mineOnly ? ' checked' : ''}><span>مهامي فقط</span></label>`) + `
+      <div class="wrap">${months.map((m) => {
+        const first = new Date(m);
+        const lead = first.getDay();
+        const days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+        const cells = [];
+        for (let i = 0; i < lead; i++) cells.push('<div class="cal-d pad"></div>');
+        for (let d = 1; d <= days; d++) {
+          const iso = isoOf(new Date(m.getFullYear(), m.getMonth(), d));
+          const due = list.filter((t) => t.due === iso);
+          const pub = list.filter((t) => t.publish === iso);
+          const ph = CONFIG.PHASES.find((p) => iso >= p.from && iso <= p.to);
+          cells.push(`<div class="cal-d${iso === t0 ? ' today' : ''}${iso === cer ? ' cer' : ''}${iso < t0 ? ' past' : ''}" style="--c:${ph ? ph.color : 'transparent'}">
+            <span class="cal-n">${d}${iso === cer ? '<em>الحفل</em>' : iso === t0 ? '<em>اليوم</em>' : ''}</span>
+            ${pub.length ? `<span class="cal-pub" title="${pub.length} نشر">${icon('send')}${pub.length}</span>` : ''}
+            <div class="cal-items">${due.slice(0, 4).map((t) => `<button class="cal-t st-${isLate(t) ? 'late' : isDone(t) ? 'done' : 'open'}" data-open="${esc(t.id)}" style="--c:${phaseMeta(t.phase).color}" title="${esc(t.title)} · ${esc(t.assignee)}"><b>${esc(t.id)}</b>${esc(t.title)}</button>`).join('')}${due.length > 4 ? `<span class="cal-more">+${due.length - 4}</span>` : ''}</div>
+          </div>`);
+        }
+        return `<section class="cal rv"><h2>${MONTHS[m.getMonth()]} ${m.getFullYear()}</h2>
+          <div class="cal-grid">${WEEKDAYS.map((w) => `<div class="cal-w">${w}</div>`).join('')}${cells.join('')}</div></section>`;
+      }).join('')}</div>`;
+  },
+  mount(root) {
+    root.querySelector('[data-cal-mine]')?.addEventListener('change', (e) => { S.ui.calMine = e.target.checked; root.dispatchEvent(new CustomEvent('redraw', { bubbles: true })); });
+  },
+};
+
+/* ------------------------------------------------------------------ approvals */
+export const approvals = {
+  title: 'الاعتمادات',
+  private: true,
+  render() {
+    const sup = isSup();
+    const t0 = today();
+    const L = S.lists.approval?.length ? S.lists.approval : ['معلّق', 'تم الاعتماد', 'مرفوض/يحتاج تعديل'];
+    const list = [...S.approvals].sort((a, b) => ((a.status === 'تم الاعتماد') - (b.status === 'تم الاعتماد')) || (a.before < b.before ? -1 : 1));
+    return pageHead('الاعتمادات', 'flag', 'الاعتمادات والموافقات', 'كل قرار مطلوب من خارج الفريق، ومتى يجب أن يصل، وماذا يوقف إن تأخر.' + (sup ? '' : ' تحديث الحالة للمشرفين.')) + `
+      <div class="wrap"><ul class="appr-list full" data-stagger>${list.map((a, i) => {
+        const late = a.status !== 'تم الاعتماد' && a.before && a.before < t0;
+        const k = a.status === 'تم الاعتماد' ? 'ok' : /مرفوض/.test(a.status) ? 'bad' : 'wait';
+        return `<li class="shine rv ap-${k}${late ? ' late' : ''}">
+          <span class="ap-date"><b>${a.before ? parseISO(a.before).getDate() : '—'}</b><small>${a.before ? MONTHS[parseISO(a.before).getMonth()] : ''}</small></span>
+          <div><p>${esc(a.item)}</p><small>يوقف: ${esc(a.blocks || '—')} · المسؤول: ${esc(a.owner || '—')}${late ? ' · <b class="bad">تجاوز موعده</b>' : ''}</small>
+            ${sup ? `<input class="ap-note" data-ap-note="${i}" value="${esc(a.notes)}" placeholder="ملاحظة">` : a.notes ? `<small class="ap-n">${esc(a.notes)}</small>` : ''}</div>
+          ${sup ? `<select class="ap-sel ap-${k}" data-ap="${i}">${L.map((v) => `<option${v === a.status ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>` : `<span class="pill ap ap-${k}">${esc(a.status)}</span>`}
+        </li>`;
+      }).join('')}</ul></div>`;
+  },
+  mount(root) {
+    const list = () => [...S.approvals].sort((a, b) => ((a.status === 'تم الاعتماد') - (b.status === 'تم الاعتماد')) || (a.before < b.before ? -1 : 1));
+    root.addEventListener('change', (e) => {
+      const s = e.target.closest('[data-ap]');
+      if (s) saveApproval(list()[+s.dataset.ap], { status: s.value });
+      const n = e.target.closest('[data-ap-note]');
+      if (n) saveApproval(list()[+n.dataset.apNote], { notes: n.value.trim() });
+    });
+  },
+};
+
+/* ------------------------------------------------------------------ admin */
+let usersCache = null;
+export const admin = {
+  title: 'الإدارة',
+  private: true,
+  supervisor: true,
+  render() {
+    const ROLE = { member: 'عضو', supervisor: 'مشرف', client: 'عميل (عرض فقط)' };
+    return pageHead('الإدارة', 'key', 'الفريق والصلاحيات', 'أضف أعضاء، غيّر الصلاحيات، وأصدر كلمة مرور مؤقتة لمن نسي كلمته.',
+      `<button class="btn primary shine" data-add-user>${icon('plus')}عضو جديد</button>`) + `
+      <div class="wrap">
+        <div class="table-wrap"><table class="ttable admin">
+          <thead><tr><th>الاسم</th><th>المسمى</th><th>الصلاحية</th><th>آخر دخول</th><th>الحالة</th><th></th></tr></thead>
+          <tbody id="users">${usersCache ? usersCache.map((u) => `<tr class="${u.active ? '' : 'off'}">
+            <td><span class="who">${roleBadge(u.title, 'xs')}${esc(u.name)}</span></td>
+            <td>${esc(u.title)}</td>
+            <td><select data-role="${esc(u.name)}">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
+            <td class="nowrap">${u.lastLogin ? timeAgo(u.lastLogin) : '<span class="muted">لم يدخل بعد</span>'}${u.mustChange ? '<small>بكلمة مؤقتة</small>' : ''}</td>
+            <td><label class="tog sm"><input type="checkbox" data-active="${esc(u.name)}"${u.active ? ' checked' : ''}><span>${u.active ? 'نشط' : 'موقوف'}</span></label></td>
+            <td><button class="btn ghost sm" data-reset="${esc(u.name)}">${icon('key')}كلمة مؤقتة</button></td>
+          </tr>`).join('') : `<tr><td colspan="6">${empty('جارٍ تحميل الفريق…', 'sync')}</td></tr>`}</tbody>
+        </table></div>
+        ${ON_SHEET ? `<div class="admin-help rv">
+          <h3>${icon('sheet')}كيف يعمل الربط مع الشيت</h3>
+          <ul>
+            <li>كل تعديل في الموقع يُكتب في ورقة «المهام الرئيسية» فوراً، ويُسجَّل في ورقة «سجل النشاط».</li>
+            <li>أي تعديل يدوي في الشيت يظهر في الموقع خلال ${Math.round(CONFIG.POLL_MS / 1000)} ثانية تقريباً.</li>
+            <li>كلمات المرور محفوظة مشفّرة في ورقة مخفية «_المستخدمين»، ولا تظهر لأحد.</li>
+            <li>العضو الجديد يُضاف لقائمة المسؤولين في الشيت تلقائياً.</li>
+          </ul>
+          <a class="btn ghost sm" href="${CONFIG.SHEET_URL}" target="_blank" rel="noopener">${icon('sheet')}فتح الشيت</a>
+        </div>` : `<div class="admin-help rv">
+          <h3>${icon('key')}الحسابات والبيانات</h3>
+          <ul>
+            <li>كل تعديل يُحفظ في قاعدة البيانات فوراً ويظهر عند الفريق خلال ثوانٍ، ويُسجَّل في «النشاط».</li>
+            <li>كلمات المرور محفوظة مشفّرة، ولا يراها أحد حتى المشرفون.</li>
+            <li>«كلمة مؤقتة» تولّد رسالة جاهزة بالاسم وكلمة المرور لترسلها للعضو.</li>
+          </ul>
+        </div>`}
+      </div>`;
+  },
+  async mount(root) {
+    const load = async () => {
+      try { usersCache = (await adminCall('users')).users; } catch (e) { toast(e.message, 'err'); usersCache = []; }
+      root.dispatchEvent(new CustomEvent('redraw', { bubbles: true }));
+    };
+    if (!usersCache) load();
+    const site = location.origin + location.pathname;
+    const shareMsg = (name, temp) => `أهلاً ${name}،
+هذه بيانات دخولك إلى «غرفة عمليات المئوية»:
+${site}
+الاسم: ${name}
+كلمة المرور المؤقتة: ${temp}
+سيُطلب منك اختيار كلمة مرور جديدة عند أول دخول.`;
+    const showTemp = (name, temp) => modal({
+      title: 'كلمة مرور مؤقتة',
+      body: `<p>انسخ الرسالة وأرسلها إلى <b>${esc(name)}</b> بشكل خاص. سيُطلب منه اختيار كلمة خاصة عند أول دخول.</p><div class="temp-pw"><code>${esc(temp)}</code></div><textarea class="share-msg" readonly rows="6">${esc(shareMsg(name, temp))}</textarea><button type="button" class="btn primary sm" data-copy>${icon('sheet')}نسخ الرسالة</button>`,
+      onMount: (d) => d.querySelector('[data-copy]').addEventListener('click', (e) => { navigator.clipboard?.writeText(shareMsg(name, temp)); e.currentTarget.textContent = 'نُسخت ✓'; }),
+    });
+    root.addEventListener('click', async (e) => {
+      const r = e.target.closest('[data-reset]');
+      if (r) {
+        try { const x = await adminCall('resetPassword', { name: r.dataset.reset }); showTemp(x.name, x.temp); load(); } catch (err) { toast(err.message, 'err'); }
+      }
+      if (e.target.closest('[data-add-user]')) {
+        const v = await modal({
+          title: 'عضو جديد',
+          body: `<label class="field"><span>الاسم (كما سيظهر في الموقع)</span><input name="name" required></label>
+            <label class="field"><span>المسمى الوظيفي</span><input name="title" placeholder="مثال: مصمم موشن"></label>
+            <label class="field"><span>الصلاحية</span><select name="role"><option value="member">عضو</option><option value="supervisor">مشرف</option><option value="client">عميل (عرض فقط)</option></select></label>`,
+          actions: [{ label: 'إضافة', primary: true, validate: (f) => (f.name.value.trim() ? '' : 'اكتب الاسم'), value: (f) => ({ name: f.name.value.trim(), title: f.title.value.trim(), role: f.role.value }) }, { label: 'إلغاء', value: null }],
+        });
+        if (!v) return;
+        try { const x = await adminCall('saveUser', v); if (x.temp) showTemp(v.name, x.temp); load(); } catch (err) { toast(err.message, 'err'); }
+      }
+    });
+    root.addEventListener('change', async (e) => {
+      const s = e.target.closest('[data-role],[data-active]');
+      if (!s) return;
+      const name = s.dataset.role || s.dataset.active;
+      const u = usersCache.find((x) => x.name === name);
+      try {
+        await adminCall('saveUser', { name, title: u.title, role: s.dataset.role ? s.value : u.role, active: s.dataset.active ? s.checked : u.active });
+        toast('تم الحفظ');
+        load();
+      } catch (err) { toast(err.message, 'err'); load(); }
+    });
+  },
+  unmount() { usersCache = null; },
+};
+
+/* ------------------------------------------------------------------ login */
+export const loginView = {
+  title: 'دخول الفريق',
+  render() {
+    if (S.token && S.me) {
+      return `<section class="auth"><div class="auth-card shine"><h1>أنت مسجّل الدخول</h1><p>${esc(S.me.name)}</p>
+        <div class="row"><a class="btn primary" href="#/me">مهامي</a><button class="btn ghost" data-pw>تغيير كلمة المرور</button></div></div></section>`;
+    }
+    return `
+    <section class="auth">
+      <div class="hero-bg" aria-hidden="true"><div class="grid"></div><div class="pat"></div><div class="glow g1"></div><div class="noise"></div></div>
+      <form class="auth-card shine" id="login" autocomplete="on">
+        <div class="auth-logos"><img src="assets/img/amana-white.png" alt="أمانة محافظة جدة"><i></i><img src="assets/img/ifocus-on-dark.png" alt="آي فوكس"></div>
+        <h1>دخول الفريق</h1>
+        <p>${esc(CONFIG.SITE_NAME)}: كل عضو يدخل باسمه ليعدّل مهامه ويتابع الحملة.</p>
+        <label class="field"><span>الاسم</span><select name="name" required autocomplete="username">
+          <option value="">اختر اسمك</option>${S.team.map((m) => `<option>${esc(m.name)}</option>`).join('')}
+        </select></label>
+        <label class="field"><span>كلمة المرور</span><input type="password" name="password" required autocomplete="current-password"></label>
+        <p class="form-err" hidden></p>
+        <button class="btn primary shine wide" type="submit">${icon('lock')}دخول</button>
+        <p class="muted small">${MODE === 'demo' ? 'معاينة محلية: كلمة المرور لأي اسم هي <b>demo</b>.' : 'أول مرة؟ اطلب كلمة مرور مؤقتة من المشرف، وستختار كلمتك عند أول دخول.'}</p>
+      </form>
+    </section>`;
+  },
+  mount(root) {
+    root.querySelector('[data-pw]')?.addEventListener('click', () => changePassword());
+    const f = root.querySelector('#login');
+    if (!f) return;
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = f.querySelector('.form-err');
+      const btn = f.querySelector('[type=submit]');
+      err.hidden = true;
+      if (!f.name.value) { err.textContent = 'اختر اسمك من القائمة'; err.hidden = false; return; }
+      btn.disabled = true; btn.classList.add('busy');
+      try {
+        await login(f.name.value, f.password.value);
+        const next = sessionStorage.getItem('a100.next') || '#/me';
+        sessionStorage.removeItem('a100.next');
+        location.hash = next;
+      } catch (x) {
+        err.textContent = x.message; err.hidden = false;
+        f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+      } finally {
+        btn.disabled = false; btn.classList.remove('busy');
+      }
+    });
+  },
+};

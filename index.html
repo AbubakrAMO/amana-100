@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>غرفة عمليات المئوية | أمانة محافظة جدة × آي فوكس</title>
+  <meta name="description" content="المنصة الحيّة لتشغيل حملة مئوية العمل البلدي في جدة: المهام والمواعيد والاعتمادات، متزامنة مع جدول الفريق.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1d1452">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Maven+Pro:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script>
+    try { const t = localStorage.getItem('a100.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#view">تخطَّ إلى المحتوى</a>
+
+  <header class="topbar">
+    <div class="wrap tb-in">
+      <a class="brand" href="#/" aria-label="الرئيسية">
+        <span class="logos">
+          <img src="assets/img/amana-white.png" alt="أمانة محافظة جدة" width="74" height="34">
+          <i aria-hidden="true"></i>
+          <img src="assets/img/ifocus-on-dark.png" alt="آي فوكس" width="24" height="34">
+        </span>
+        <span class="brand-t"><b id="site-name">غرفة عمليات المئوية</b><small id="site-sub">أمانة محافظة جدة · آي فوكس</small></span>
+      </a>
+      <nav id="nav" aria-label="التنقل الرئيسي"></nav>
+      <div class="tb-tools">
+        <span id="sync" class="sync" data-state="idle" role="status" aria-live="polite"><i></i><span>جارٍ الاتصال…</span></span>
+        <button class="icon-btn on-dark" data-theme-toggle type="button" aria-label="تبديل الوضع"></button>
+        <div id="account" class="account"></div>
+      </div>
+    </div>
+  </header>
+  <div id="mode-banner" class="mode-banner" hidden></div>
+
+  <main id="view" tabindex="-1"></main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="foot-logos">
+        <img src="assets/img/amana-white.png" alt="أمانة محافظة جدة" width="88" height="40">
+        <i aria-hidden="true"></i>
+        <img src="assets/img/ifocus-on-dark.png" alt="آي فوكس" width="28" height="40">
+      </div>
+      <p>غرفة عمليات حملة مئوية العمل البلدي في جدة · 1926–2026<br><small>تصميم وتشغيل آي فوكس لأمانة محافظة جدة · <span id="year"></span></small></p>
+      <div class="foot-line" aria-hidden="true"><i style="--c:#b9b2f0"></i><i style="--c:#2ee6d6"></i><i style="--c:#7fb2ff"></i><i style="--c:#ff8f6b"></i><i style="--c:#ffd166"></i><i style="--c:#d79cff"></i></div>
+    </div>
+  </footer>
+
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-scrim"></div>
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="تفاصيل المهمة"></div>
+  </aside>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
