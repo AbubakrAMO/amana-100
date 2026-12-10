@@ -45,7 +45,20 @@ export async function enablePush(call, publicKey, ua = '') {
     const have = raw ? new Uint8Array(raw) : null;
     if (have && (have.length !== want.length || have.some((b, i) => b !== want[i]))) { await sub.unsubscribe(); sub = null; }
   }
-  sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+  if (!sub) {
+    const tryOnce = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+    try { sub = await tryOnce(); } catch {
+      // a stale subscription or a hiccup at the browser's push service: clear and retry once
+      await (await reg.pushManager.getSubscription().catch(() => null))?.unsubscribe().catch(() => {});
+      await new Promise((r) => setTimeout(r, 800));
+      try { sub = await tryOnce(); } catch {
+        const brave = !!navigator.brave;
+        throw new Error(brave
+          ? 'متصفح Brave يوقف الإشعارات افتراضياً: افتح brave://settings/privacy وفعّل «Use Google services for push messaging» ثم أعد تشغيل المتصفح وحاول مجدداً، أو استخدم Chrome.'
+          : 'المتصفح لم يستطع الاتصال بخدمة الإشعارات. أوقف أي VPN أو مانع إعلانات لهذا الموقع وحاول مجدداً، أو جرّب Chrome، أو فعّلها من تطبيق الجوال.');
+      }
+    }
+  }
   return call('subscribePush', { sub: sub.toJSON(), ua });
 }
 
