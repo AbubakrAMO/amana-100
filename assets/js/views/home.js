@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { S } from '../state.js';
+import { S, isSup, isMember, isOn, statTasks } from '../state.js';
 import {
   esc, stats, healthText, campaignPosition, phaseMeta, today, addDays, dateRange, fmtDate, parseISO, MONTHS,
   isLate, isDone, timeAgo, nTasks, diffDays, relDue,
@@ -8,24 +8,34 @@ import { icon } from '../icons.js';
 import { sqRing, sectionHead, roleBadge, statusPill, statusStack, lockedNote, empty } from './common.js';
 import { describeActivity } from '../ui.js';
 import { tickCountdown } from '../fx.js';
-import { announceBar } from '../notify.js';
+import { swarm, motionOn } from '../swarm.js';
+import { suggestForm, sendSuggestion } from './suggest.js';
 
 let timer = 0;
+let stopSwarms = [];
+let built = false; // the team build plays once per page load; data refreshes only bring back the idle cursors
+
+/** who sees what on the home page: public → totals only, member → own rows, supervisor → everything */
+const viewer = () => (isSup() ? 'sup' : isMember() ? 'member' : 'public');
 
 export const home = {
   title: 'الرئيسية',
   render() {
     if (!S.loaded) return skeleton();
     const full = S.scope === 'full';
-    const s = stats(S.tasks);
-    return `
-      ${hero(s, full)}
-      ${full && S.announcements?.length ? `<div class="wrap ann-wrap">${announceBar()}</div>` : ''}
-      <section class="band" id="route">${metro()}</section>
-      <section class="band alt" id="team">${team(full)}</section>
-      <section class="band" id="load">${heat()}</section>
-      <section class="band alt" id="week">${week(full, s)}</section>
-      <section class="band" id="approvals">${approvals(full)}</section>`;
+    const who = viewer();
+    const s = stats(statTasks());
+    let n = 0;
+    const no = () => String(++n).padStart(2, '0');
+    // band colours alternate by position, so a hidden section does not leave two alike in a row
+    const bands = [
+      `<section class="band" id="route">${metro(no())}</section>`,
+      `<section class="band" id="team">${team(no())}</section>`,
+      who === 'public' ? '' : `<section class="band" id="load">${heat(no(), who)}</section>`,
+      `<section class="band" id="week">${week(no(), who, s)}</section>`,
+      `<section class="band" id="approvals">${approvals(no(), full)}</section>`,
+    ].filter(Boolean).map((b, i) => (i % 2 ? b.replace('class="band"', 'class="band alt"') : b));
+    return `${hero(s, full)}${bands.join('')}`;
   },
   mount(root) {
     const target = new Date(CONFIG.CEREMONY).getTime();
@@ -37,9 +47,30 @@ export const home = {
       const td = e.target.closest('td[data-tip]');
       if (td && info) info.textContent = td.dataset.tip;
     });
+    root.addEventListener('submit', async (e) => {
+      const f = e.target.closest('[data-sg-form]');
+      if (!f) return;
+      e.preventDefault();
+      await sendSuggestion(f);
+    });
+    startSwarms(root);
   },
-  unmount() { clearInterval(timer); },
+  unmount() { clearInterval(timer); stopAll(); },
 };
+
+function stopAll() { stopSwarms.forEach((f) => f()); stopSwarms = []; }
+
+/** team cursors build the team grid; a short one-time intro clicks through the hero KPIs */
+function startSwarms(root) {
+  stopAll(); // soft redraws call mount again
+  if (!motionOn()) return;
+  const band = root.querySelector('#team');
+  if (band) stopSwarms.push(swarm(band, { cards: '.member', replay: !built, onStart: () => { built = true; } }));
+  const kpis = root.querySelector('.hero');
+  if (kpis && !root.classList.contains('soft') && !sessionStorage.getItem('a100.intro')) {
+    stopSwarms.push(swarm(kpis, { cards: '.kpi', mode: 'intro', delay: 1500, onStart: () => sessionStorage.setItem('a100.intro', '1') }));
+  }
+}
 
 function skeleton() {
   return `<section class="hero"><div class="hero-bg" aria-hidden="true"><div class="grid"></div><div class="pat"></div></div>
@@ -120,23 +151,24 @@ const kpi = (ico, label, n, sub, k, suffix = '') => `
   </div>`;
 
 /* ------------------------------------------------------------------ metro line */
-function metro() {
+function metro(no) {
   const P = CONFIG.PHASES;
   const t0 = today();
   const pos = campaignPosition(t0);
   const x = pos.before ? 0 : pos.after ? 1 : (pos.i + pos.f) / P.length;
   const stops = P.map((p, i) => `${p.color} ${(i / P.length) * 100}% ${((i + 1) / P.length) * 100}%`).join(',');
-  const ideas = S.tasks.filter((t) => t.phase === CONFIG.IDEAS_PHASE.name);
+  const all = statTasks(); // anonymous totals for everyone, so the route reads the same for all
+  const ideas = all.filter((t) => t.phase === CONFIG.IDEAS_PHASE.name);
   return `
   <div class="wrap">
-    ${sectionHead('01', 'مسار الحملة', 'ست محطات من التجهيز إلى الإرث. القطار يقف حيث نحن اليوم، وكل محطة تعرض نسبة إنجاز مهامها.')}
+    ${sectionHead(no, 'مسار الحملة', 'ست محطات من التجهيز إلى الإرث. القطار يقف حيث نحن اليوم، وكل محطة تعرض نسبة إنجاز مهامها.')}
     <div class="metro rv" style="--n:${P.length};--line:linear-gradient(to left,${stops});--x:${x}">
       <div class="metro-track"><i class="rail"></i><i class="ride"></i>
         <span class="train"><b>اليوم</b><small>${fmtDate(t0)}</small></span>
       </div>
       <ol class="stations" data-stagger>
         ${P.map((p) => {
-          const ts = S.tasks.filter((t) => t.phase === p.name);
+          const ts = all.filter((t) => t.phase === p.name);
           const done = ts.filter(isDone).length;
           const late = ts.filter((t) => isLate(t)).length;
           const pct = ts.length ? Math.round((done / ts.length) * 100) : 0;
@@ -158,28 +190,48 @@ function metro() {
 }
 
 /* ------------------------------------------------------------------ team */
-function team(full) {
+function team(no) {
+  const sup = isSup();
+  const desc = sup
+    ? `${S.team.length} متخصصاً من آي فوكس، لكل منهم مهامه ومواعيده ونسبة إنجازه، تتحدّث مباشرة من جدول الفريق.`
+    : `${S.team.length} متخصصاً من آي فوكس يعملون معاً على الحملة: محتوى، تصميم، إنتاج، ونشر.`;
   return `
   <div class="wrap">
-    ${sectionHead('02', 'فريق التشغيل', `${S.team.length} متخصصاً من آي فوكس، لكل منهم مهامه ومواعيده ونسبة إنجازه، تتحدّث مباشرة من جدول الفريق.`, `<a class="btn ghost sm" href="#/team">${icon('users')}كل الفريق</a>`)}
-    <div class="team-grid" data-stagger>
-      ${S.team.map((m) => memberCard(m, full)).join('')}
+    ${sectionHead(no, 'فريق التشغيل', desc, `<a class="btn ghost sm" href="#/team">${icon('users')}كل الفريق</a>`)}
+    <div class="team-grid${sup ? '' : ' names'}" data-stagger>
+      ${S.team.map((m) => memberCard(m, S.scope === 'full')).join('')}
     </div>
+    ${S.scope === 'full' ? '' : lockedNote('تفاصيل الفريق ومهامه متاحة للمشرفين بعد تسجيل الدخول')}
   </div>`;
 }
 
-export function memberCard(m, full) {
+/**
+ * One team member. Everyone sees name + title; only supervisors see the workload details.
+ * (Also used by the team page.) `full` only decides whether the current task title may show.
+ */
+export function memberCard(m, full = S.scope === 'full') {
+  const sup = m.role === 'supervisor' || /مشرف/.test(m.title);
+  const me = S.scope === 'full' && S.me?.name === m.name;
+  const name = `<h3>${esc(m.name)}${sup ? `<span class="sup" title="مشرف">${icon('shield')}</span>` : ''}${me ? '<em class="m-you">أنت</em>' : ''}</h3>`;
+  if (!isSup()) {
+    const tag = me ? 'a' : 'div';
+    return `
+  <${tag} class="member m-lite shine rv${me ? ' is-me' : ''}"${me ? ' href="#/me" title="مهامي"' : ''}>
+    <div class="m-top">${roleBadge(m.title, 'lg')}${me ? `<span class="m-go">${icon('arrow')}</span>` : ''}</div>
+    ${name}
+    <p class="m-title">${esc(m.title)}</p>
+  </${tag}>`;
+  }
   const ts = S.tasks.filter((t) => t.assignee === m.name);
   const done = ts.filter(isDone).length;
   const late = ts.filter((t) => isLate(t)).length;
   const now = ts.filter((t) => t.status === 'قيد التنفيذ');
   const next = ts.filter((t) => !isDone(t) && t.due).sort((a, b) => (a.due < b.due ? -1 : 1))[0];
   const pct = ts.length ? Math.round((done / ts.length) * 100) : 0;
-  const sup = m.role === 'supervisor' || /مشرف/.test(m.title);
   return `
-  <a class="member shine rv${late ? ' has-late' : ''}" href="#/p/${encodeURIComponent(m.name)}">
+  <a class="member shine rv${late ? ' has-late' : ''}${me ? ' is-me' : ''}" href="#/p/${encodeURIComponent(m.name)}">
     <div class="m-top">${roleBadge(m.title, 'lg')}${sqRing(pct)}</div>
-    <h3>${esc(m.name)}${sup ? `<span class="sup" title="مشرف">${icon('shield')}</span>` : ''}</h3>
+    ${name}
     <p class="m-title">${esc(m.title)}</p>
     ${statusStack(ts)}
     <dl class="m-stats">
@@ -195,7 +247,11 @@ export function memberCard(m, full) {
 }
 
 /* ------------------------------------------------------------------ workload heatmap */
-function heat() {
+function heat(no, who) {
+  const mine = who !== 'sup';
+  // supervisors: the whole team; a member: only their own row (tasks they own or share)
+  const rows = mine ? [S.team.find((m) => m.name === S.me?.name) || { name: S.me?.name || '' }] : S.team;
+  const cell = (m, d) => S.tasks.filter((t) => t.due === d && (mine ? isOn(t, m.name) : t.assignee === m.name));
   const [a, b] = CONFIG.RANGE;
   const days = dateRange(a, b);
   const t0 = today();
@@ -206,12 +262,14 @@ function heat() {
     const last = months[months.length - 1];
     if (last && last.m === m) last.n++; else months.push({ m, n: 1 });
   });
-  const max = Math.max(1, ...S.team.map((m) => Math.max(...days.map((d) => S.tasks.filter((t) => t.assignee === m.name && t.due === d).length))));
+  const max = Math.max(1, ...rows.map((m) => Math.max(...days.map((d) => cell(m, d).length))));
   const phaseOf = (d) => CONFIG.PHASES.find((p) => d >= p.from && d <= p.to);
   return `
   <div class="wrap">
-    ${sectionHead('03', 'خريطة الحِمل', 'من يسلّم ماذا ومتى: كل مربع يوم تسليم، ولونه يشتد بعدد المهام. خطة موزّعة تمنع الاختناق قبل الحفل.')}
-    <div class="heat-wrap rv" tabindex="0" aria-label="جدول توزيع مواعيد التسليم على الفريق">
+    ${mine
+      ? sectionHead(no, 'خريطتك', 'مواعيد تسليمك على أيام الحملة: كل مربع يوم تسليم، ولونه يشتد بعدد مهامك فيه. خريطتك تظهر لك وحدك.', `<a class="btn ghost sm" href="#/me">${icon('target')}مهامي</a>`)
+      : sectionHead(no, 'خريطة الحِمل', 'من يسلّم ماذا ومتى: كل مربع يوم تسليم، ولونه يشتد بعدد المهام. خطة موزّعة تمنع الاختناق قبل الحفل.')}
+    <div class="heat-wrap rv${mine ? ' heat-mine' : ''}" tabindex="0" aria-label="جدول توزيع مواعيد التسليم على الفريق">
       <table class="heat">
         <thead>
           <tr class="hm-months"><th></th>${months.map((m) => `<th colspan="${m.n}">${MONTHS[m.m]}</th>`).join('')}</tr>
@@ -219,8 +277,8 @@ function heat() {
           <tr class="hm-days"><th></th>${days.map((d) => `<th class="${d === t0 ? 'today' : ''}${d === cer ? ' cer' : ''}">${parseISO(d).getDate()}</th>`).join('')}</tr>
         </thead>
         <tbody>
-          ${S.team.map((m) => `<tr><th><span>${esc(m.name)}</span></th>${days.map((d) => {
-            const ts = S.tasks.filter((t) => t.assignee === m.name && t.due === d);
+          ${rows.map((m) => `<tr><th><span>${esc(m.name)}</span></th>${days.map((d) => {
+            const ts = cell(m, d);
             if (!ts.length) return `<td class="${d === t0 ? 'today' : ''}${d === cer ? ' cer' : ''}"></td>`;
             const late = ts.some((t) => isLate(t, t0));
             const allDone = ts.every(isDone);
@@ -236,48 +294,67 @@ function heat() {
 }
 
 /* ------------------------------------------------------------------ this week + pulse */
-function week(full, s) {
-  if (!full) {
+function week(no, who, s) {
+  if (who === 'public') {
     return `<div class="wrap">
-      ${sectionHead('04', 'هذا الأسبوع', `${nTasks(s.due7)} مستحقة خلال الأيام السبعة القادمة، و${nTasks(s.prog)} قيد التنفيذ الآن.`)}
+      ${sectionHead(no, 'هذا الأسبوع', `${nTasks(s.due7)} مستحقة خلال الأيام السبعة القادمة، و${nTasks(s.prog)} قيد التنفيذ الآن.`)}
       <div class="week-public rv">
         <div class="big-stat shine"><b data-count="${s.due7}" data-key="due7">${s.due7}</b><span>تسليم خلال 7 أيام</span></div>
         <div class="big-stat shine"><b data-count="${s.critOpen}" data-key="crit">${s.critOpen}</b><span>مهمة حرجة مفتوحة</span></div>
         <div class="big-stat shine"><b>${S.lastActivity ? timeAgo(S.lastActivity) : '—'}</b><span>آخر تحديث من الفريق</span></div>
       </div>
-      ${lockedNote('قائمة التسليمات ونبض الفريق متاحة لأعضاء الفريق')}
+      ${S.scope === 'full' ? '' : lockedNote('قائمة التسليمات ونبض الفريق متاحة لأعضاء الفريق')}
     </div>`;
   }
+  const sup = who === 'sup';
   const t0 = today();
-  const due = S.tasks.filter((t) => !isDone(t) && t.due && t.due <= addDays(t0, 7)).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.id < b.id ? -1 : 1));
+  const due = S.tasks
+    .filter((t) => !isDone(t) && t.due && t.due <= addDays(t0, 7) && (sup || isOn(t, S.me?.name)))
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.id < b.id ? -1 : 1));
   return `<div class="wrap">
-    ${sectionHead('04', 'هذا الأسبوع', 'التسليمات المستحقة والمتأخرة، وبجانبها كل حركة يسجّلها الفريق.')}
+    ${sup
+      ? sectionHead(no, 'هذا الأسبوع', 'التسليمات المستحقة والمتأخرة، وبجانبها كل حركة يسجّلها الفريق.')
+      : sectionHead(no, 'أسبوعك', 'ما عليك تسليمه في الأيام السبعة القادمة، ومساحة مفتوحة لأي فكرة تخطر لك.')}
     <div class="duo">
-      <div class="panel shine rv">
-        <header><h3>${icon('calendar')}مستحق خلال 7 أيام</h3><span class="count">${due.length}</span></header>
-        ${due.length ? `<ul class="due-list">${due.slice(0, 12).map((t) => {
-          const d = parseISO(t.due);
-          return `<li data-open="${esc(t.id)}" class="${isLate(t) ? 'late' : ''}" tabindex="0">
-            <span class="d-date" style="--c:${phaseMeta(t.phase).color}"><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()]}</small></span>
-            <div><p>${esc(t.title)}</p><small>${esc(t.assignee)} · ${relDue(t)}</small></div>
-            ${statusPill(t.status)}
-          </li>`;
-        }).join('')}</ul>${due.length > 12 ? `<a class="more" href="#/tasks">+${due.length - 12} أخرى في لوحة المهام</a>` : ''}` : empty('لا تسليمات مستحقة هذا الأسبوع')}
-      </div>
-      <div class="panel shine rv">
-        <header><h3>${icon('history')}نبض الفريق</h3><span class="live-dot" title="مباشر"></span></header>
-        ${S.activity.length ? `<ol class="feed">${S.activity.slice(0, 12).map((a) => `
-          <li${a.id && S.tasks.some((t) => t.id === a.id) ? ` data-open="${esc(a.id)}" tabindex="0"` : ''}>
-            ${roleBadge(S.team.find((m) => m.name === a.by)?.title || (a.by === 'من الشيت' ? 'sheet' : ''), 'xs')}
-            <div><p><b>${esc(a.by)}</b> ${esc(describeActivity(a))}</p><small>${timeAgo(a.at)}</small></div>
-          </li>`).join('')}</ol>` : empty('لا حركة بعد. أول تحديث من الفريق سيظهر هنا', 'history')}
-      </div>
+      ${duePanel(due, sup)}
+      ${sup ? pulsePanel() : `<div class="panel shine rv sg-panel">
+        <header><h3>${icon('bulb')}صندوق الاقتراحات</h3><a class="more-link" href="#/suggest">اقتراحاتي ${icon('arrow')}</a></header>
+        <div class="sg-body">${suggestForm(true)}</div>
+      </div>`}
     </div>
   </div>`;
 }
 
+function duePanel(due, sup) {
+  const more = sup ? '#/tasks' : '#/me';
+  return `<div class="panel shine rv">
+    <header><h3>${icon('calendar')}${sup ? 'مستحق خلال 7 أيام' : 'مستحق عليك خلال 7 أيام'}</h3><span class="count">${due.length}</span></header>
+    ${due.length ? `<ul class="due-list">${due.slice(0, 12).map((t) => {
+      const d = parseISO(t.due);
+      return `<li data-open="${esc(t.id)}" class="${isLate(t) ? 'late' : ''}" tabindex="0">
+        <span class="d-date" style="--c:${phaseMeta(t.phase).color}"><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()]}</small></span>
+        <div><p>${esc(t.title)}</p><small>${sup ? `${esc(t.assignee)} · ` : ''}${relDue(t)}</small></div>
+        ${statusPill(t.status)}
+      </li>`;
+    }).join('')}</ul>${due.length > 12 ? `<a class="more" href="${more}">+${due.length - 12} أخرى ${sup ? 'في لوحة المهام' : 'في مهامي'}</a>` : ''}`
+      : empty(sup ? 'لا تسليمات مستحقة هذا الأسبوع' : 'لا تسليمات عليك هذا الأسبوع. أسبوع هادئ!')}
+  </div>`;
+}
+
+/** supervisors only: the live activity feed */
+function pulsePanel() {
+  return `<div class="panel shine rv">
+    <header><h3>${icon('history')}نبض الفريق</h3><span class="live-dot" title="مباشر"></span></header>
+    ${S.activity.length ? `<ol class="feed">${S.activity.slice(0, 12).map((a) => `
+      <li${a.id && S.tasks.some((t) => t.id === a.id) ? ` data-open="${esc(a.id)}" tabindex="0"` : ''}>
+        ${roleBadge(S.team.find((m) => m.name === a.by)?.title || (a.by === 'من الشيت' ? 'sheet' : ''), 'xs')}
+        <div><p><b>${esc(a.by)}</b> ${esc(describeActivity(a))}</p><small>${timeAgo(a.at)}</small></div>
+      </li>`).join('')}</ol>` : empty('لا حركة بعد. أول تحديث من الفريق سيظهر هنا', 'history')}
+  </div>`;
+}
+
 /* ------------------------------------------------------------------ approvals */
-function approvals(full) {
+function approvals(no, full) {
   const A = S.approvals;
   const t0 = today();
   const ok = A.filter((a) => a.status === 'تم الاعتماد').length;
@@ -286,7 +363,7 @@ function approvals(full) {
   const overdue = A.filter((a) => a.status !== 'تم الاعتماد' && a.before && a.before < t0).length;
   const pending = full ? A.filter((a) => a.status !== 'تم الاعتماد').sort((a, b) => (a.before < b.before ? -1 : 1)) : [];
   return `<div class="wrap">
-    ${sectionHead('05', 'الاعتمادات', 'قرارات خارج الفريق توقف العمل إن تأخرت. نتابعها هنا بنفس دقة المهام.', full ? `<a class="btn ghost sm" href="#/approvals">${icon('flag')}كل الاعتمادات</a>` : '')}
+    ${sectionHead(no, 'الاعتمادات', 'قرارات خارج الفريق توقف العمل إن تأخرت. نتابعها هنا بنفس دقة المهام.', full ? `<a class="btn ghost sm" href="#/approvals">${icon('flag')}كل الاعتمادات</a>` : '')}
     <div class="appr rv">
       <div class="appr-bar">
         <i class="a-ok" style="flex:${ok || 0.0001}"></i><i class="a-wait" style="flex:${wait || 0.0001}"></i><i class="a-bad" style="flex:${bad || 0.0001}"></i>

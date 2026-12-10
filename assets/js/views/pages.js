@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { S, isSup, canAdd, isOn, canEdit } from '../state.js';
+import { S, isSup, canAdd, isOn, canEdit, statTasks } from '../state.js';
 import {
   esc, today, addDays, isLate, isDone, stats, nTasks, fmtDate, parseISO, MONTHS, WEEKDAYS, phaseMeta, timeAgo,
   STATUS, relDue, isoOf,
@@ -10,7 +10,6 @@ import { memberCard } from './home.js';
 import { login, saveApproval, adminCall, changePassword } from '../actions.js';
 import { modal, toast } from '../ui.js';
 import { MODE, ON_SHEET } from '../api.js';
-import { announceBar } from '../notify.js';
 import { loadNotes, upcomingNotes, fmtRemind } from './notes.js';
 
 const pageHead = (eyebrow, ico, title, sub = '', side = '') => `
@@ -108,7 +107,7 @@ export const me = {
     const title = S.team.find((x) => x.name === m.name)?.title || m.title || '';
     return pageHead('مهامي', 'target', `${greeting()}، ${esc(m.name.split(' ')[0])}`, `${esc(title)} · ${m.role === 'supervisor' ? 'مشرف: تعدّل وتوزّع كل المهام' : m.role === 'client' ? 'حساب عرض' : 'تعدّل مهامك وتضيف مهام لنفسك'}`,
       canAdd() ? `<button class="btn primary shine" data-new>${icon('plus')}مهمة جديدة</button>` : '')
-      + `<div class="wrap">${announceBar()}${m.role !== 'client' ? todayPlan(m.name) : ''}</div>` + personBody(m.name, true);
+      + `<div class="wrap">${m.role !== 'client' ? todayPlan(m.name) : ''}</div>` + personBody(m.name, true);
   },
   mount(root) {
     loadNotes().then(() => { const b = root.querySelector('[data-tp-notes]'); if (b) b.innerHTML = notesBlock(); });
@@ -123,6 +122,12 @@ export const person = {
   render(name) {
     const m = S.team.find((x) => x.name === name);
     if (!m) return pageHead('الفريق', 'users', 'غير موجود', 'هذا الاسم ليس في الفريق الحالي.');
+    // colleagues' work is for supervisors only; members see their own page in full
+    if (!isSup() && name !== S.me?.name) {
+      return pageHead('الفريق', 'users', `${roleBadge(m.title, 'lg')} ${esc(m.name)}`, esc(m.title)) + `
+        <div class="wrap"><div class="empty-note">${icon('lock')}<p>تفاصيل مهام الزملاء تظهر للمشرفين فقط. تقدر تتواصل مع ${esc(m.name.split(' ')[0])} من محادثة أي مهمة مشتركة بينكم.</p>
+        <a class="btn" href="#/me">${icon('target')}مهامي</a></div></div>`;
+    }
     return pageHead('الفريق', 'users', `${roleBadge(m.title, 'lg')} ${esc(m.name)}`, esc(m.title),
       isSup() ? `<button class="btn primary shine" data-new data-assignee="${esc(m.name)}">${icon('plus')}مهمة لـ${esc(m.name.split(' ')[0])}</button>` : '') + personBody(m.name, false);
   },
@@ -132,15 +137,15 @@ export const person = {
 export const team = {
   title: 'الفريق',
   render() {
-    const full = S.scope === 'full';
-    const s = stats(S.tasks);
+    const full = isSup();
+    const s = stats(statTasks());
     const roles = {};
     S.team.forEach((m) => { roles[m.title] = (roles[m.title] || 0) + 1; });
     return pageHead('الفريق', 'users', 'فريق التشغيل', `${S.team.length} متخصصاً · ${nTasks(s.total)} · ${s.pct}٪ إنجاز`) + `
       <div class="wrap">
         <div class="roles rv">${Object.entries(roles).map(([r, n]) => `<span class="role-chip">${roleBadge(r, 'xs')}${esc(r)}<b>${n}</b></span>`).join('')}</div>
         <div class="team-grid big" data-stagger>${S.team.map((m) => memberCard(m, full)).join('')}</div>
-        ${full ? '' : `<p class="center muted">صفحة كل عضو ومهامه التفصيلية متاحة بعد تسجيل الدخول.</p>`}
+        ${full ? '' : `<p class="center muted">${S.scope === 'full' ? 'تفاصيل مهام كل عضو تظهر للمشرفين فقط.' : 'تفاصيل الفريق متاحة للمشرفين بعد تسجيل الدخول.'}</p>`}
       </div>`;
   },
 };

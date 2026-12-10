@@ -65,7 +65,7 @@ export function paintBell() {
       <ol class="nlist">${items == null ? '<li class="n-empty"><span class="spinner"></span></li>'
         : items.length ? items.map(row).join('')
           : `<li class="n-empty">${icon('bell')}<p>لا تنبيهات بعد. ستصلك هنا المهام الجديدة والرسائل والتذكيرات.</p></li>`}</ol>
-      <footer><a href="#/settings" data-bell-close>${icon('sliders')}الإشعارات على الجوال</a>${isSup() ? `<button type="button" class="link-btn" data-announce>${icon('mega')}تعميم للفريق</button>` : ''}</footer>
+      <footer><a href="#/settings" data-bell-close>${icon('sliders')}الإشعارات على الجوال</a>${isSup() ? `<button type="button" class="link-btn" data-announce>${icon('mega')}شريط الأخبار</button>` : ''}</footer>
     </div>`;
 }
 
@@ -116,30 +116,77 @@ async function arrivals({ now, before }) {
 }
 
 /* ---------------------------------------------------------------- announcements */
-export function announceBar() {
-  const a = S.announcements?.[0];
-  if (!a) return '';
-  const more = S.announcements.length - 1;
-  return `<aside class="ann rv" role="note">
-    <span class="ann-ico">${icon('mega')}</span>
-    <div><p>${linkify(a.text)}</p><small>${esc(a.by)} · ${timeAgo(a.at)}${more > 0 ? ` · و${more} ${more === 1 ? 'تعميم سابق' : 'تعميمات سابقة'}` : ''}</small></div>
-    ${isSup() ? `<button type="button" class="icon-btn" data-ann-del="${a.id}" title="إخفاء التعميم" aria-label="إخفاء التعميم">${icon('x')}</button>` : ''}
-  </aside>`;
-}
+/** retired in v3: the global news bar (ticker.js) shows announcements on every page */
+export function announceBar() { return ''; }
 
+const localInput = (d) => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); };
+const LEVELS = [
+  ['urgent', 'عاجل', 'شريط أحمر لا يُخفى حتى ينتهي وقته — للضروريات فقط'],
+  ['important', 'مهم', 'شريط ذهبي، يقدر كل عضو يخفيه بعد قراءته'],
+  ['info', 'خبر عام', 'شريط هادئ للأخبار والتهاني'],
+];
+const LEVEL_NAME = { urgent: 'عاجل', important: 'مهم', info: 'خبر' };
+
+/** supervisors: post a news-bar item (level, time window, public or team only, optional link) and manage live ones */
 export async function announce() {
   if (!isSup()) return;
-  const text = await modal({
-    title: 'تعميم للفريق',
-    body: `<p class="muted">يظهر في أعلى الصفحة الرئيسية وصفحة «مهامي»، ويصل تنبيهاً لكل الفريق${S.pushOn ? '، وعلى جوالاتهم لمن فعّل الإشعارات' : ''}.</p>
-      <label class="field"><span>نص التعميم</span><textarea name="text" rows="4" maxlength="1000" placeholder="مثال: اجتماع الفريق اليوم الساعة 4 عصراً في القاعة الرئيسية"></textarea></label>`,
+  let list = [];
+  try { list = (await call('announcements')).items || []; } catch { /* the form still works */ }
+  const now = Date.now();
+  const live = list.filter((a) => a.active && (!a.endsAt || Date.parse(a.endsAt) > now));
+  const res = await modal({
+    title: 'شريط الأخبار والتعميمات',
+    wide: true,
+    body: `<p class="muted">يظهر الخبر شريطاً أعلى كل الصفحات وفي تطبيق الجوال خلال الوقت الذي تحدده، ويصل تنبيهاً للفريق${S.pushOn ? ' وعلى جوالاتهم' : ''}.</p>
+      <label class="field"><span>نص الخبر</span><textarea name="text" rows="3" maxlength="1000" placeholder="مثال: اجتماع طارئ للفريق اليوم الساعة 8 مساءً في القاعة الرئيسية"></textarea></label>
+      <fieldset class="field lv-pick"><span>الأهمية</span>${LEVELS.map(([v, l, d], i) => `
+        <label class="lv-opt" data-lv="${v}"><input type="radio" name="level" value="${v}" ${i === 2 ? 'checked' : ''}><b>${l}</b><small>${d}</small></label>`).join('')}</fieldset>
+      <div class="grid2">
+        <label class="field"><span>يبدأ</span><input type="datetime-local" name="starts" value="${localInput(new Date())}"></label>
+        <label class="field"><span>ينتهي</span><input type="datetime-local" name="ends" value="${localInput(new Date(now + 24 * 3600e3))}"></label>
+      </div>
+      <div class="chips-row">${[['3 ساعات', 3], ['اليوم', 'eod'], ['يومين', 48], ['أسبوع', 168], ['بدون نهاية', 0]].map(([l, h]) => `<button type="button" class="chip" data-dur="${h}">${l}</button>`).join('')}</div>
+      <label class="field"><span>رابط (اختياري)</span><input type="url" name="link" placeholder="https://"></label>
+      <label class="check"><input type="checkbox" name="public"> يظهر للزوار أيضاً (بدون تسجيل دخول)</label>
+      <label class="check"><input type="checkbox" name="notify" checked> أرسل تنبيهاً للفريق</label>
+      ${live.length ? `<h4 class="mt">الأخبار الظاهرة الآن</h4><ul class="ann-list">${live.map((a) => `
+        <li data-level="${esc(a.level)}"><b>${LEVEL_NAME[a.level] || 'خبر'}</b><span>${esc(a.text)}</span>
+          <small>${a.endsAt ? `حتى ${new Date(a.endsAt).toLocaleString('ar-SA-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'بدون نهاية'}${a.public ? ' · للجميع' : ''}</small>
+          <button type="button" class="btn sm ghost" data-ann-del="${a.id}">${icon('x')}إيقاف</button></li>`).join('')}</ul>` : ''}`,
+    onMount(dlg) {
+      const form = dlg.querySelector('form');
+      form.addEventListener('click', (e) => {
+        const d = e.target.closest('[data-dur]');
+        if (!d) return;
+        const h = d.dataset.dur;
+        const start = form.starts.value ? new Date(form.starts.value) : new Date();
+        if (h === '0') form.ends.value = '';
+        else if (h === 'eod') { const x = new Date(start); x.setHours(23, 59, 0, 0); form.ends.value = localInput(x); }
+        else form.ends.value = localInput(new Date(start.getTime() + Number(h) * 3600e3));
+      });
+    },
     actions: [
-      { label: 'نشر التعميم', primary: true, validate: (f) => (f.text.value.trim() ? '' : 'اكتب نص التعميم'), value: (f) => f.text.value.trim() },
-      { label: 'إلغاء', value: null },
+      {
+        label: 'نشر الخبر', primary: true,
+        validate: (f) => (!f.text.value.trim() ? 'اكتب نص الخبر'
+          : f.ends.value && f.starts.value && new Date(f.ends.value) <= new Date(f.starts.value) ? 'وقت النهاية قبل البداية'
+            : f.link.value && !/^https?:\/\//i.test(f.link.value) ? 'الرابط يبدأ بـ https://' : ''),
+        value: (f) => ({
+          text: f.text.value.trim(), level: f.level.value,
+          startsAt: f.starts.value ? new Date(f.starts.value).toISOString() : '',
+          endsAt: f.ends.value ? new Date(f.ends.value).toISOString() : '',
+          link: f.link.value.trim(), public: f.public.checked, notify: f.notify.checked,
+        }),
+      },
+      { label: 'إغلاق', value: null },
     ],
   });
-  if (!text) return;
-  try { await call('postAnnouncement', { text }); toast('نُشر التعميم وأُبلغ الفريق'); hooks.refresh(); } catch (e) { toast(e.message, 'err'); }
+  if (!res) return;
+  try {
+    await call('postAnnouncement', res);
+    toast(res.level === 'urgent' ? 'نُشر الخبر العاجل' : 'نُشر الخبر في الشريط');
+    hooks.refresh();
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 /* ---------------------------------------------------------------- who's online */
@@ -214,8 +261,8 @@ export function initNotify() {
     if (t.closest('[data-announce]')) { open = false; paintBell(); announce(); return; }
     if (t.closest('[data-bell-close]')) { open = false; paintBell(); return; }
     const del = t.closest('[data-ann-del]');
-    if (del && await confirmBox('إخفاء التعميم', 'سيختفي التعميم من الصفحة الرئيسية لكل الفريق.', 'إخفاء')) {
-      try { await call('deleteAnnouncement', { id: +del.dataset.annDel }); hooks.refresh(); } catch (err) { toast(err.message, 'err'); }
+    if (del && await confirmBox('إيقاف الخبر', 'سيختفي الخبر من الشريط عند كل الفريق.', 'إيقاف')) {
+      try { await call('deleteAnnouncement', { id: +del.dataset.annDel }); del.closest('li')?.remove(); toast('أُوقف الخبر'); hooks.refresh(); } catch (err) { toast(err.message, 'err'); }
       return;
     }
     if (open && !t.closest('#bell')) { open = false; paintBell(); }

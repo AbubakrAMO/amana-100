@@ -4,7 +4,7 @@ import { MODE, BACKEND, ON_SHEET, resetDemo } from './api.js';
 import { $, esc, nextStatus } from './util.js';
 import { icon } from './icons.js';
 import { closeDrawer, paintSync, setSync, toast } from './ui.js';
-import { refresh, poll, logout, changePassword, saveTask } from './actions.js';
+import { refresh, poll, logout, changePassword, saveTask, track } from './actions.js';
 import * as fx from './fx.js';
 import { initNotify, setTitle, liveUp, onSessionChange, announce } from './notify.js';
 import { initPalette, openPalette } from './palette.js';
@@ -19,20 +19,35 @@ import { present } from './views/present.js';
 import { remind } from './views/remind.js';
 import { settings } from './views/settings.js';
 import { openTask, newTask } from './views/editor.js';
+import { projects, project } from './views/projects.js';
+import { mind } from './views/mind.js';
+import { suggest } from './views/suggest.js';
+import { library } from './views/library.js';
+import { log } from './views/log.js';
+import { paintTicker } from './ticker.js';
 
 const ROUTES = {
   '': home, tasks, me, p: person, team, calendar, approvals, admin, login: loginView,
   notes: notesView, timeline, reports, present, remind, settings,
+  projects, project, mind, suggest, library, log,
 };
+// main bar + «المزيد» menu (more: true). sup: supervisors only
 const NAV = [
   { r: '', label: 'الرئيسية', ico: 'home' },
-  { r: 'tasks', label: 'المهام', ico: 'board', priv: true },
   { r: 'me', label: 'مهامي', ico: 'target', priv: true },
-  { r: 'calendar', label: 'التقويم', ico: 'calendar', priv: true },
-  { r: 'timeline', label: 'الخط الزمني', ico: 'gantt', priv: true },
-  { r: 'reports', label: 'التقارير', ico: 'chart', priv: true },
-  { r: 'approvals', label: 'الاعتمادات', ico: 'flag', priv: true },
-  { r: 'team', label: 'الفريق', ico: 'users' },
+  { r: 'tasks', label: 'المهام', ico: 'board', priv: true },
+  { r: 'projects', label: 'المشاريع', ico: 'folder', priv: true, also: ['project'] },
+  { r: 'mind', label: 'الخريطة الذهنية', ico: 'tree', priv: true },
+  { r: 'team', label: 'الفريق', ico: 'users', also: ['p'] },
+  { r: 'calendar', label: 'التقويم', ico: 'calendar', priv: true, more: true },
+  { r: 'timeline', label: 'الخط الزمني', ico: 'gantt', priv: true, more: true },
+  { r: 'approvals', label: 'الاعتمادات', ico: 'flag', priv: true, more: true },
+  { r: 'library', label: 'المكتبة', ico: 'book', priv: true, more: true },
+  { r: 'suggest', label: 'الاقتراحات', ico: 'bulb', priv: true, more: true, badge: () => (isSup() ? S.suggestNew : 0) },
+  { r: 'reports', label: 'التقارير', ico: 'chart', sup: true, more: true },
+  { r: 'log', label: 'سجل النشاط', ico: 'history', sup: true, more: true },
+  { r: 'remind', label: 'المتابعة والتذكير', ico: 'wa', sup: true, more: true },
+  { r: 'present', label: 'وضع العرض', ico: 'screen', sup: true, more: true },
 ];
 
 let current = null; // { r, arg, view, el }
@@ -129,16 +144,22 @@ function paintHeader() {
   const { r } = parse();
   const logged = !!S.token;
   const sup = isSup();
-  $('#nav').innerHTML = NAV.filter((n) => (!n.priv || logged) && (!n.sup || sup))
-    .map((n) => `<a href="#/${n.r}" class="${n.r === r || (n.r === 'team' && r === 'p') ? 'on' : ''}">${icon(n.ico)}<span>${n.label}</span></a>`).join('');
+  const shown = NAV.filter((n) => (!n.priv || logged) && (!n.sup || sup));
+  const isOnRoute = (n) => n.r === r || (n.also || []).includes(r);
+  const link = (n) => { const b = n.badge?.() || 0; return `<a href="#/${n.r}" class="${isOnRoute(n) ? 'on' : ''}">${icon(n.ico)}<span>${n.label}</span>${b ? `<em class="nav-badge">${b}</em>` : ''}</a>`; };
+  const more = shown.filter((n) => n.more);
+  const moreOn = more.some(isOnRoute);
+  const moreBadge = more.reduce((a, n) => a + (n.badge?.() || 0), 0);
+  $('#nav').innerHTML = shown.filter((n) => !n.more).map(link).join('') + (more.length ? `
+    <div class="nav-more"><button type="button" class="${moreOn ? 'on' : ''}" data-more aria-haspopup="true">${icon('menu')}<span>المزيد</span>${moreBadge ? `<em class="nav-badge">${moreBadge}</em>` : ''}</button>
+      <div class="nav-menu" hidden>${more.map(link).join('')}</div></div>` : '');
   $('#account').innerHTML = logged && S.me
     ? `<button class="acct" data-menu aria-haspopup="true">${icon('user')}<span>${esc(S.me.name)}</span></button>
        <div class="menu" hidden>
          <p><b>${esc(S.me.name)}</b><small>${esc(S.me.title || '')} · ${S.me.role === 'supervisor' ? 'مشرف' : S.me.role === 'client' ? 'عميل' : 'عضو'}</small></p>
          <a href="#/me">${icon('target')}مهامي</a>
          <a href="#/notes">${icon('note')}ملاحظاتي الخاصة</a>
-         ${sup ? `<a href="#/remind">${icon('wa')}المتابعة والتذكير</a>` : ''}
-         <a href="#/present">${icon('screen')}وضع العرض للأمانة</a>
+         <a href="#/suggest">${icon('bulb')}أرسل اقتراحاً</a>
          <a href="app.html">${icon('phone')}تطبيق الجوال</a>
          <a href="#/settings">${icon('sliders')}الإعدادات والإشعارات</a>
          ${sup ? `<a href="#/admin">${icon('key')}الإدارة والصلاحيات</a>` : ''}
@@ -170,6 +191,11 @@ document.addEventListener('click', (e) => {
     if (S.scope === 'full') openTask(open.dataset.open); else location.hash = '#/login';
     return;
   }
+  const moreBtn = t.closest('[data-more]');
+  const moreMenu = $('#nav .nav-menu');
+  if (moreBtn && moreMenu) { moreMenu.hidden = !moreMenu.hidden; return; }
+  if (moreMenu && !moreMenu.hidden && !t.closest('.nav-menu')) moreMenu.hidden = true;
+  if (moreMenu && t.closest('.nav-menu a')) moreMenu.hidden = true;
   const menuBtn = t.closest('[data-menu]');
   const menu = $('#account .menu');
   if (menuBtn && menu) { menu.hidden = !menu.hidden; return; }
@@ -264,7 +290,10 @@ function boot() {
   window.addEventListener('focus', () => poll());
   window.addEventListener('online', () => refresh());
   window.addEventListener('scroll', () => document.documentElement.classList.toggle('scrolled', window.scrollY > 8), { passive: true });
-  document.addEventListener('a100:synced', () => paintHeader());
+  document.addEventListener('a100:synced', () => { paintHeader(); paintTicker(); });
+  // one quiet «opened the site» line in the supervisors' log (the server keeps one per 30 minutes)
+  if (S.token) track('open');
+  document.addEventListener('a100:login', () => track('open'));
   document.addEventListener('a100:theme', paintTheme);
 }
 boot();

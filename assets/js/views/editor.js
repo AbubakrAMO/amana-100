@@ -1,9 +1,10 @@
-import { S, canEdit, isSup, canAdd, withList, markSeen } from '../state.js';
+import { S, canEdit, isSup, canAdd, withList, markSeen, projectOf, hooks } from '../state.js';
 import { esc, phaseMeta, fmtDate, relDue, isLate, linkify, timeAgo, STATUS, today } from '../util.js';
 import { icon } from '../icons.js';
 import { openDrawer, closeDrawer, confirmBox, describeActivity, modal, toast } from '../ui.js';
-import { saveTask, createTask, removeTask, loadThread, sendMessage, adminCall } from '../actions.js';
-import { roleBadge, memberTitle } from './common.js';
+import { saveTask, createTask, removeTask, loadThread, sendMessage, adminCall, act } from '../actions.js';
+import { roleBadge, memberTitle, statusPill } from './common.js';
+import { projChip, subsOf, depthOf, descendants } from './tasks.js';
 import { burstFrom } from '../celebrate.js';
 import { openWA, taskMessage, shareText, taskURL } from '../wa.js';
 import { buildICS, tasksToEvents, saveFile } from '../ics.js';
@@ -273,6 +274,83 @@ function repaintStatus(panel, t) {
   if (fl) fl.hidden = !!t.flag;
 }
 
+/* ------------------------------------------------------------------ project, parent and subtasks */
+const short = (s, n = 60) => { const v = String(s || ''); return v.length > n ? `${v.slice(0, n - 1)}…` : v; };
+const projOpts = (cur) => `<option value="">بدون مشروع</option>${S.projects.map((p) => `<option value="${esc(p.id)}"${p.id === cur ? ' selected' : ''}>${esc(p.name)}${p.status !== 'نشط' ? ` (${esc(p.status)})` : ''}</option>`).join('')}`;
+/** candidate parents: any task except itself and its descendants, at most level 2 so the child stays within 3 levels */
+function parentOpts(t, cur) {
+  const bad = t?.id ? descendants(t.id) : new Set();
+  if (t?.id) bad.add(t.id);
+  const list = S.tasks.filter((x) => !bad.has(x.id) && (x.id === cur || depthOf(x) < 3))
+    .sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+  return `<option value="">بدون (مهمة رئيسية)</option>${list.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.id)} · ${esc(short(x.title, 50))}</option>`).join('')}`;
+}
+/** «ضمن: …» line above the title; clickable when we hold the parent task */
+function crumb(t, link = true) {
+  if (!t.parent) return '';
+  const par = S.tasks.find((x) => x.id === t.parent);
+  const title = par?.title || t.parentTitle || t.parent;
+  return `<p class="ed-crumb">${icon('corner')}<span>ضمن:</span>${par && link
+    ? `<button type="button" class="crumb-link" data-goto="${esc(par.id)}"><b class="tid">${esc(par.id)}</b>${esc(short(title, 70))}</button>`
+    : `<span class="crumb-ro"><b class="tid">${esc(t.parent)}</b>${esc(short(title, 70))}</span>`}</p>`;
+}
+function subsBody(t) {
+  const can = canEdit(t);
+  const sup = isSup();
+  const list = subsOf(t);
+  const done = list.filter((x) => x.status === 'منجزة').length;
+  const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+  const full = depthOf(t) >= 3;
+  return `<h4>${icon('tree')}المهام الفرعية ${list.length ? `<small>${done}/${list.length}</small>` : ''}
+      ${list.length ? `<span class="ck-bar" role="img" aria-label="${pct}٪"><i style="width:${pct}%"></i></span>` : ''}</h4>
+    ${list.length ? `<ul class="sub-list">${list.map((x) => {
+      const inner = `${statusPill(x.status)}<span class="sub-t">${esc(x.title)}</span>${sup || x.assignee !== t.assignee ? `<span class="sub-who">${esc(first(x.assignee))}</span>` : ''}<span class="sub-due">${x.due ? fmtDate(x.due) : ''}</span>`;
+      return `<li class="${x.status === 'منجزة' ? 'done' : ''}">${x.live ? `<button type="button" class="sub-row" data-goto="${esc(x.id)}"><b class="tid">${esc(x.id)}</b>${inner}</button>` : `<div class="sub-row ro-row"><b class="tid">${esc(x.id)}</b>${inner}</div>`}</li>`;
+    }).join('')}</ul>` : `<p class="muted small">${can ? 'قسّم العمل إلى مهام فرعية حقيقية لها مسؤول وموعد وحالة.' : 'لا مهام فرعية.'}</p>`}
+    ${can && !full ? `<div class="sub-add">
+        <input data-sub-title maxlength="300" placeholder="مهمة فرعية جديدة ثم Enter…" aria-label="عنوان المهمة الفرعية">
+        <input type="date" data-sub-due aria-label="موعد التسليم" value="${esc(t.due || '')}">
+        ${sup ? `<select data-sub-who aria-label="المسؤول">${opts(people(), t.assignee)}</select>` : ''}
+        <button type="button" class="btn ghost sm" data-sub-add>${icon('plus')}إضافة</button>
+      </div>` : ''}
+    ${can && full ? `<p class="muted small">وصلت هذه المهمة إلى المستوى الثالث، فلا تُضاف تحتها مهام فرعية.</p>` : ''}`;
+}
+function wireSubs(panel, t) {
+  const box = panel.querySelector('[data-subs]');
+  if (!box) return;
+  const live = () => S.tasks.find((x) => x.id === t.id) || t;
+  const paint = () => { if (box.isConnected) box.innerHTML = subsBody(live()); };
+  const onSync = () => { if (box.isConnected) paint(); else document.removeEventListener('a100:synced', onSync); };
+  document.addEventListener('a100:synced', onSync);
+  let busy = false;
+  const add = async () => {
+    const inp = box.querySelector('[data-sub-title]');
+    const title = inp.value.trim();
+    if (!title) { inp.focus(); return; }
+    if (busy) return;
+    busy = true;
+    const cur = live();
+    const task = { title, phase: cur.phase, parent: cur.id, project: cur.project || '', due: box.querySelector('[data-sub-due]')?.value || '' };
+    const who = box.querySelector('[data-sub-who]');
+    if (who) task.assignee = who.value;
+    box.querySelector('[data-sub-add]').disabled = true;
+    const r = await act('addTask', { task });
+    busy = false;
+    if (!r?.task) { const b = box.querySelector('[data-sub-add]'); if (b) b.disabled = false; return; }
+    if (!S.tasks.some((x) => x.id === r.task.id)) S.tasks.push(r.task);
+    const subs = Array.isArray(cur.subs) ? cur.subs : (cur.subs = []);
+    if (!subs.some((x) => x.id === r.task.id)) subs.push({ id: r.task.id, title: r.task.title, assignee: r.task.assignee, status: r.task.status, due: r.task.due });
+    toast(`أُضيفت المهمة الفرعية ${r.task.id}`);
+    paint();
+    hooks.rerender({ soft: true });
+    box.querySelector('[data-sub-title]')?.focus();
+  };
+  box.addEventListener('click', (e) => { if (e.target.closest('[data-sub-add]')) add(); });
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('[data-sub-title]') && !e.isComposing) { e.preventDefault(); add(); }
+  });
+}
+
 /* ------------------------------------------------------------------ the drawer */
 /** open the side panel for one task (read-only unless the user may edit it) */
 export function openTask(id) {
@@ -285,7 +363,7 @@ export function openTask(id) {
   openDrawer(`
     <form class="editor" data-task="${esc(t.id)}" style="--c:${p.color}">
       <header class="ed-head">
-        <div><span class="tid">${esc(t.id)}</span><span class="phase-chip" style="--c:${p.color}">${esc(p.short)}</span>${isLate(t) ? '<span class="late-tag">متأخرة</span>' : ''}</div>
+        <div><span class="tid">${esc(t.id)}</span><span class="phase-chip" style="--c:${p.color}">${esc(p.short)}</span>${t.project ? projChip(t.project) : ''}${isLate(t) ? '<span class="late-tag">متأخرة</span>' : ''}</div>
         <div class="ed-tools">
           ${sup ? `<button type="button" class="icon-btn" data-wa title="ذكّر ${esc(first(t.assignee))} على واتساب" aria-label="تذكير على واتساب">${icon('wa')}</button>`
             : `<button type="button" class="icon-btn" data-share title="شارك المهمة" aria-label="مشاركة المهمة">${icon('share')}</button>`}
@@ -295,6 +373,7 @@ export function openTask(id) {
           <button type="button" class="icon-btn" data-close aria-label="إغلاق">${icon('x')}</button>
         </div>
       </header>
+      ${crumb(t)}
       ${can ? `<label class="field big"><span>المهمة</span><textarea name="title" rows="3" required>${esc(t.title)}</textarea></label>`
         : `<h2 class="ed-title">${esc(t.title)}</h2>`}
       <div data-flag>${flagBox(t, can)}</div>
@@ -312,11 +391,14 @@ export function openTask(id) {
         <label class="field"><span>موعد النشر</span>${can ? `<input type="date" name="publish" value="${esc(t.publish)}">` : `<div class="ro">${fmtDate(t.publish, true)}</div>`}</label>
         <label class="field"><span>الأولوية</span>${can ? `<select name="priority">${opts(priorities(), t.priority)}</select>` : `<div class="ro">${esc(t.priority || '—')}</div>`}</label>
         <label class="field"><span>يحتاج إلى (اعتماد/مورد)</span>${can ? `<input name="needs" value="${esc(t.needs)}">` : `<div class="ro">${esc(t.needs || '—')}</div>`}</label>
+        ${sup ? `<label class="field"><span>${icon('folder')}المشروع</span><select name="project">${projOpts(t.project || '')}</select></label>
+        <label class="field"><span>${icon('tree')}مهمة رئيسية</span><select name="parent">${parentOpts(t, t.parent || '')}</select></label>` : ''}
       </div>
       <label class="field"><span>${icon('link')}رابط التسليم</span>${can
         ? `<span class="link-row"><input type="url" name="link" dir="ltr" placeholder="https://drive.google.com/…" value="${esc(t.link || '')}">${t.link ? `<a class="icon-btn" href="${esc(t.link)}" target="_blank" rel="noopener" title="فتح الرابط" aria-label="فتح الرابط">${icon('external')}</a>` : ''}</span>`
         : `<div class="ro">${t.link ? linkify(t.link) : '—'}</div>`}</label>
       <section class="ck" data-ck>${ckBody(t, can)}</section>
+      <section class="ck subs" data-subs>${subsBody(t)}</section>
       ${withBlock(t, sup)}
       <label class="field"><span>ملاحظات</span>${can
         ? `<textarea name="notes" rows="3" placeholder="مثال: نسخة أولى في مجلد الحملة، بانتظار اعتماد الألوان">${esc(t.notes)}</textarea>`
@@ -339,6 +421,7 @@ export function openTask(id) {
     });
     wireChat(panel, t);
     wireChecklist(panel, t);
+    wireSubs(panel, t);
     // keep the main assignee out of the participants list
     form.querySelector('select[name=assignee]')?.addEventListener('change', (e) => {
       form.querySelectorAll('.co-pick .chip').forEach((c) => {
@@ -349,8 +432,10 @@ export function openTask(id) {
     });
     // status buttons save at once: the most common edit is one click
     form.querySelectorAll('input[name=status]').forEach((r) => r.addEventListener('change', () => setStatus(t, r.value, panel, r.closest('.seg-i'))));
-    panel.addEventListener('click', async (e) => {
+    form.addEventListener('click', async (e) => {
       const b = e.target;
+      const go = b.closest('[data-goto]');
+      if (go) { if (S.tasks.some((x) => x.id === go.dataset.goto)) openTask(go.dataset.goto); return; }
       if (b.closest('[data-approve]')) { setStatus(t, 'منجزة', panel, b.closest('button')); return; }
       if (b.closest('[data-return]')) {
         const note = await modal({
@@ -407,7 +492,7 @@ export function openTask(id) {
       e.preventDefault();
       const f = new FormData(form);
       const patch = {};
-      ['title', 'phase', 'due', 'publish', 'priority', 'needs', 'notes', 'assignee', 'supNote', 'link'].forEach((k) => { if (f.has(k)) patch[k] = String(f.get(k)).trim(); });
+      ['title', 'phase', 'due', 'publish', 'priority', 'needs', 'notes', 'assignee', 'supNote', 'link', 'project', 'parent'].forEach((k) => { if (f.has(k)) patch[k] = String(f.get(k)).trim(); });
       if (f.has('with_on')) patch.with = f.getAll('with').filter((n) => n !== (patch.assignee || t.assignee)).join('، ');
       if ('title' in patch && !patch.title) return;
       if (patch.link && !/^https?:\/\//i.test(patch.link)) { toast('رابط التسليم يجب أن يبدأ بـ https://', 'err'); return; }
@@ -423,21 +508,27 @@ export function newTask(preset = {}) {
   const sup = isSup();
   const t0 = today();
   const P = phases();
-  const guess = preset.phase || (S.tasks.filter((t) => t.due >= t0).sort((a, b) => (a.due < b.due ? -1 : 1))[0]?.phase) || P[0];
+  const par = preset.parent ? S.tasks.find((t) => t.id === preset.parent) : null;
+  const proj = preset.project ?? par?.project ?? '';
+  const guess = preset.phase || par?.phase || (S.tasks.filter((t) => t.due >= t0).sort((a, b) => (a.due < b.due ? -1 : 1))[0]?.phase) || P[0];
   openDrawer(`
     <form class="editor new">
-      <header class="ed-head"><div><span class="tid">${icon('plus')}مهمة جديدة</span></div><button type="button" class="icon-btn" data-close aria-label="إغلاق">${icon('x')}</button></header>
+      <header class="ed-head"><div><span class="tid">${icon('plus')}${preset.parent ? 'مهمة فرعية جديدة' : 'مهمة جديدة'}</span>${proj ? projChip(proj, { link: false }) : ''}</div><button type="button" class="icon-btn" data-close aria-label="إغلاق">${icon('x')}</button></header>
+      ${preset.parent ? `${crumb({ parent: preset.parent, parentTitle: par?.title || '' }, false)}<input type="hidden" name="parent" value="${esc(preset.parent)}">` : ''}
       <label class="field big"><span>المهمة</span><textarea name="title" rows="3" required placeholder="مثال: تصميم بطاقة تهنئة اليوم الوطني للمنصات" autofocus></textarea></label>
       <div class="ed-grid">
-        <label class="field"><span>المسؤول</span>${sup ? `<select name="assignee">${opts(people(), preset.assignee || S.me.name)}</select>` : `<div class="ro who">${roleBadge(S.me.title, 'xs')}${esc(S.me.name)}</div>`}</label>
+        <label class="field"><span>المسؤول</span>${sup ? `<select name="assignee">${opts(people(), preset.assignee || par?.assignee || S.me.name)}</select>` : `<div class="ro who">${roleBadge(S.me.title, 'xs')}${esc(S.me.name)}</div>`}</label>
         <label class="field"><span>المرحلة</span><select name="phase">${opts(P, guess)}</select></label>
-        <label class="field"><span>موعد التسليم</span><input type="date" name="due" value="${esc(preset.due || '')}"></label>
+        <label class="field"><span>موعد التسليم</span><input type="date" name="due" value="${esc(preset.due || par?.due || '')}"></label>
         <label class="field"><span>موعد النشر</span><input type="date" name="publish"></label>
         <label class="field"><span>الأولوية</span><select name="priority">${opts(priorities(), '2 - مهمة')}</select></label>
+        ${sup && !preset.parent ? `<label class="field"><span>${icon('folder')}المشروع</span><select name="project">${projOpts(proj)}</select></label>`
+          : `<input type="hidden" name="project" value="${esc(proj)}">`}
+        ${sup && !preset.parent ? `<label class="field"><span>${icon('tree')}مهمة رئيسية</span><select name="parent">${parentOpts(null, '')}</select></label>` : ''}
         <label class="field"><span>قائمة تحقق جاهزة</span><select name="tpl"><option value="">بدون</option>${Object.keys(TEMPLATES).map((k) => `<option>${k}</option>`).join('')}</select></label>
       </div>
       <label class="field"><span>يحتاج إلى (اعتماد/مورد)</span><input name="needs" placeholder="—"></label>
-      ${sup ? withBlock({ assignee: preset.assignee || S.me.name, with: '' }, true) : ''}
+      ${sup ? withBlock({ assignee: preset.assignee || par?.assignee || S.me.name, with: '' }, true) : ''}
       <label class="field"><span>ملاحظات</span><textarea name="notes" rows="2"></textarea></label>
       ${sup ? supNoteBlock({ supNote: '' }, true) : ''}
       <p class="hint">${icon('bell')}تأخذ المهمة رقماً تلقائياً حسب المرحلة، ويصل المسؤول تنبيه بها فوراً.</p>

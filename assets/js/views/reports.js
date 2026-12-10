@@ -7,6 +7,7 @@ import { esc, stats, today, diffDays, isLate, isDone, ALL_PHASES, fmtDate } from
 import { icon } from '../icons.js';
 import { roleBadge, memberTitle } from './common.js';
 import { toast } from '../ui.js';
+import { track } from '../actions.js';
 import { burnupData, burnupSVG, wireBurnup, columnsSVG, statusLegend, statusBar, wireTips, hideTip, doneDay } from '../viz.js';
 import { buildCSV, buildICS, tasksToEvents, saveFile } from '../ics.js';
 
@@ -136,6 +137,7 @@ function body() {
 export const reports = {
   title: 'التقارير',
   private: true,
+  supervisor: true,
   render() {
     return `<section class="page-head"><div class="wrap ph-in">
         <div><span class="eyebrow"><b>${icon('chart')}</b>التقارير</span><h1>مؤشرات الحملة</h1>
@@ -159,9 +161,9 @@ export const reports = {
     wireBurnup(box.querySelector('svg.burnup'), burnupData());
     root._repPaint = paint;
     root.addEventListener('click', (e) => {
-      if (e.target.closest('[data-rep-csv]')) exportCSV();
-      if (e.target.closest('[data-rep-ics]')) exportICS(!isSup());
-      if (e.target.closest('[data-rep-print]')) window.print();
+      if (e.target.closest('[data-rep-csv]')) { exportCSV(); track('export', 'تقرير Excel'); }
+      if (e.target.closest('[data-rep-ics]')) { exportICS(!isSup()); track('export', 'التقويم'); }
+      if (e.target.closest('[data-rep-print]')) { window.print(); track('print', 'طباعة التقرير'); }
       const tr = e.target.closest('tr[data-href]');
       if (tr) location.hash = tr.dataset.href;
     });

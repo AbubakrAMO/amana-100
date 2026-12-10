@@ -71,7 +71,8 @@ export const api = {
   async ping() { return this.call('ping', {}); },
   async public() { return this.call('public', {}); },
   async call(action, payload = {}) {
-    if (BACKEND === 'supabase') return unwrap(await supa(action, payload));
+    // every call says where it came from; the activity log shows it (web / app / offline)
+    if (BACKEND === 'supabase') return unwrap(await supa(action, action === 'ping' ? payload : { src: 'web', ...payload }));
     if (BACKEND === 'demo') return unwrap(await demo.route(action, payload));
     return unwrap(action === 'ping' || action === 'public' ? await liveGet(action) : await live(action, payload));
   },

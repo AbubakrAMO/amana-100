@@ -77,6 +77,15 @@ const P = {
   hand: '<path d="M7 11V5.5a1.5 1.5 0 0 1 3 0V10M10 9.5V4a1.5 1.5 0 0 1 3 0v6M13 9.5V5.5a1.5 1.5 0 0 1 3 0V11M16 10.5V8.5a1.5 1.5 0 0 1 3 0V14a8 8 0 0 1-8 8h-.5a6 6 0 0 1-5-2.7L3.2 15.8a1.6 1.6 0 0 1 2.6-1.8L7 15.5V11"/>',
   wifi: '<path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20v.01"/>',
   grid: '<path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/>',
+  folder: '<path d="M2.5 5h7l2 2.5h10V20h-19z"/><path d="M2.5 10h19"/>',
+  tree: '<rect x="9" y="2.5" width="6" height="4.5"/><rect x="2.5" y="17" width="6" height="4.5"/><rect x="15.5" y="17" width="6" height="4.5"/><path d="M12 7v5M5.5 17v-5h13v5"/>',
+  book: '<path d="M4 3.5h11a3 3 0 0 1 3 3V21H7a3 3 0 0 1-3-3z"/><path d="M4 18a3 3 0 0 1 3-3h11M8 7.5h6"/>',
+  cursor: '<path d="m4 3 7.5 18 2.3-7.7L21.5 11z"/>',
+  corner: '<path d="M6 3v9a4 4 0 0 0 4 4h10"/><path d="m16 12 4 4-4 4"/>',
+  zoomin: '<circle cx="10.5" cy="10.5" r="7"/><path d="m21 21-5.5-5.5M7.5 10.5h6M10.5 7.5v6"/>',
+  zoomout: '<circle cx="10.5" cy="10.5" r="7"/><path d="m21 21-5.5-5.5M7.5 10.5h6"/>',
+  fit: '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><rect x="8" y="8" width="8" height="8"/>',
+  filter: '<path d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/>',
 };
 
 export function icon(name, cls = '') {

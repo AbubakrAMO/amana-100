@@ -20,14 +20,17 @@ import { sqRing } from './views/common.js';
 import { NOTE_COLORS, loadNotes, putNote, restoreNote, remindChoices, fmtRemind, upcomingNotes } from './views/notes.js';
 
 /* ------------------------------------------------------------------ state */
-const M = { tasks: [], team: [], lists: null, unread: 0, announcements: [], threads: {}, version: '', savedAt: 0, pushOn: false, pushKey: '' };
-const ui = { tab: 'today', filter: 'open', scope: 'mine', q: '', notes: 'open', nq: '' };
-const sheet = { kind: '', id: '', fromApp: false };
-const add = { kind: 'task', due: '', dueAuto: false, prAuto: false, pr: '2 - مهمة', phase: '', who: '', color: '', rem: null, task: '', pinned: false };
+const M = { tasks: [], pub: [], projects: [], team: [], lists: null, unread: 0, suggestNew: 0, announcements: [], threads: {}, version: '', savedAt: 0, pushOn: false, pushKey: '' };
+const ui = { tab: 'today', filter: 'open', scope: 'mine', q: '', notes: 'open', nq: '', sugAll: false };
+const sheet = { kind: '', id: '', fromApp: false, miss: false };
+const add = { kind: 'task', due: '', dueAuto: false, prAuto: false, pr: '2 - مهمة', phase: '', who: '', color: '', rem: null, task: '', pinned: false, skind: '', anon: false };
 let pend = []; // outbox items not sent yet, drawn on top of the server copy
 let inbox = null; // notifications
 let threads = {}; // task id → messages
 let notesCache = null;
+let sugs = null; // suggestion box: mine (members) or everyone's (supervisors)
+let res = null; // «روابط مهمة» (cached for offline)
+const news = { i: 0, timer: 0, key: '' };
 let net = navigator.onLine;
 let live = null;
 let pushState = '';
@@ -41,15 +44,21 @@ const KINDS = {
   assign: ['target', 'مهمة لك'], note: ['pin', 'ملاحظة مشرف'], review: ['eye', 'بانتظار الاعتماد'], status: ['check', 'تحديث مهمة'],
   chat: ['chat', 'رسالة'], mention: ['users', 'ذكرك أحدهم'], flag: ['hand', 'طلب مساعدة'], announce: ['mega', 'تعميم'],
   due: ['clock', 'موعد'], digest: ['sun', 'ملخص اليوم'], remind: ['note', 'تذكيرك'], test: ['bell', 'تجربة'],
+  suggest: ['bulb', 'اقتراح'], library: ['book', 'روابط مهمة'],
 };
+const SUG_KINDS = ['فكرة محتوى', 'تحسين في الشغل', 'ملاحظة أو مشكلة', 'أخرى'];
+const SUG_ST = { 'جديد': 'new', 'قيد الدراسة': 'study', 'تم اعتمادها': 'ok', 'مؤجلة': 'later' };
+const OPEN_EVERY = 30 * 60e3; // «فتح» is logged at most once per 30 minutes (the server throttles too)
 const QUICK = ['تم ✅', 'جارٍ العمل عليها', 'أرسلت الملف', 'أحتاج وقتاً إضافياً', 'ممكن توضيح؟'];
 const OFFLINE = ['offline', 'http', 'bad_reply'];
 const SHEET_RE = /^#\/(t|new|note)(\/|$)/;
+const ALIAS = { suggest: 'me', library: 'me' }; // links from notifications
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 /* ------------------------------------------------------------------ helpers */
-const call = (action, payload = {}) => api.call(action, { token: S.token, ...payload });
+// every call from the app says so (the activity log shows web / app / offline)
+const call = (action, payload = {}) => api.call(action, { src: 'app', token: S.token, ...payload });
 const me = () => S.me?.name || '';
 const K = (k) => `a100.m.${k}.${me()}`;
 const first = (n) => String(n || '').trim().split(/\s+/)[0] || '';
@@ -127,7 +136,7 @@ function armBackground() {
 
 /** every change goes through here: saved on the phone first, then sent */
 async function queue(kind, action, body, label) {
-  const it = { id: uid('o'), kind, action, body, at: Date.now(), label, owner: me() };
+  const it = { id: uid('o'), kind, action, body, at: Date.now(), label, owner: me(), off: !net };
   await box.add(it);
   pend.push(it);
   armBackground();
@@ -151,7 +160,9 @@ function flush() {
           tried.add(it.id);
           let r = null;
           try {
-            r = await api.call(it.action, { ...it.body, token: S.token });
+            // made while offline or waiting a while = a replay from the outbox
+            const src = it.off || Date.now() - it.at > 8000 ? 'offline' : 'app';
+            r = await api.call(it.action, { ...it.body, src, token: S.token });
           } catch (e) {
             if (OFFLINE.includes(e.code)) { setNet(false); stop = true; break; }
             if (e.code === 'auth') { stop = true; expired(); break; }
@@ -186,7 +197,15 @@ function settle(it, r) {
       history.replaceState(null, '', `#/t/${encodeURIComponent(r.task.id)}`);
       chatBox();
     }
+    // a new subtask shows under its parent right away (the next pull brings the server's copy)
+    const par = r.task.parent && M.tasks.find((x) => x.id === r.task.parent);
+    if (par && !(par.subs || []).some((x) => x.id === r.task.id)) {
+      par.subs = [...(par.subs || []), { id: r.task.id, title: r.task.title, assignee: r.task.assignee, status: r.task.status, due: r.task.due }];
+    }
     if (!r.dup) toast(`أُرسلت المهمة ${r.task.id} ✓`, 'ok', 2500);
+  } else if (it.kind === 'suggest' && r.item) {
+    if (sugs && !sugs.some((x) => x.id === r.item.id)) { sugs.unshift(r.item); store.write(K('sugs'), sugs); }
+    if (!r.dup) toast('وصل اقتراحك، شكراً لك 💡', 'ok', 3000);
   } else if (it.kind === 'update' && r.task) {
     upsert(r.task);
     if (r.error === 'conflict') {
@@ -231,8 +250,10 @@ const pullSoon = debounce(() => pull(true), 900);
 
 function take(d) {
   const before = M.unread;
+  const was = M.version;
   Object.assign(M, {
-    tasks: d.tasks || [], team: d.team || [], lists: d.lists || M.lists, unread: d.unread ?? 0, announcements: d.announcements || [],
+    tasks: d.tasks || [], pub: d.pub || [], projects: d.projects || [], suggestNew: d.suggestNew || 0,
+    team: d.team || [], lists: d.lists || M.lists, unread: d.unread ?? 0, announcements: d.announcements || [],
     threads: d.threads || {}, version: d.version || '', savedAt: Date.now(), pushOn: !!d.pushOn, pushKey: d.pushKey || '',
   });
   if (d.me) setSession(S.token, d.me);
@@ -242,6 +263,8 @@ function take(d) {
     if (M.unread > before && booted) chime();
     if (ui.tab === 'inbox') loadInbox();
   }
+  // something changed on the server while «أنا» is open: replies to suggestions, new links
+  if (ui.tab === 'me' && booted && was && was !== M.version) { if (!client()) loadSugs(); loadRes(); }
   paintSoft();
 }
 
@@ -250,7 +273,8 @@ function view() {
   for (const it of pend) {
     if (it.kind === 'task') {
       const x = it.body.task;
-      list.push({ id: `~${x.cid}`, phase: x.phase, assignee: x.assignee || me(), role: '', title: x.title, priority: x.priority, due: x.due || '', publish: '', needs: '', status: 'لم تبدأ', notes: x.notes || '', supNote: '', with: '', checklist: [], link: '', flag: '', doneAt: '', _new: true, _pending: true });
+      const par = x.parent ? M.tasks.find((y) => y.id === x.parent) : null;
+      list.push({ id: `~${x.cid}`, phase: x.phase, assignee: x.assignee || me(), role: '', title: x.title, priority: x.priority || '2 - مهمة', due: x.due || '', publish: '', needs: '', status: 'لم تبدأ', notes: x.notes || '', supNote: '', with: '', checklist: [], link: '', flag: '', doneAt: '', project: x.project || par?.project || '', parent: x.parent || '', parentTitle: par?.title || '', subs: [], _new: true, _pending: true });
     } else if (it.kind === 'update') {
       const t = list.find((y) => y.id === it.body.id);
       if (!t) continue;
@@ -282,6 +306,49 @@ async function loadInbox() {
 async function refreshNotes(force = false) {
   notesCache = await loadNotes(force).catch(() => notesCache || []);
   if (ui.tab === 'notes' || ui.tab === 'today') paintSoft();
+}
+
+/** suggestion box: members get their own, supervisors everyone's */
+async function loadSugs() {
+  sugs ||= store.read(K('sugs'), null);
+  try {
+    const r = await call('suggestions');
+    sugs = r.items || [];
+    store.write(K('sugs'), sugs);
+    if (sup()) M.suggestNew = sugs.filter((x) => x.status === 'جديد').length;
+    setNet(true);
+  } catch (e) {
+    if (e.code === 'auth') return expired();
+    if (OFFLINE.includes(e.code)) setNet(false);
+    sugs ||= [];
+  }
+  if (ui.tab === 'me') paintSoft();
+}
+
+/** «روابط مهمة»: the last list stays on the phone for offline use */
+async function loadRes() {
+  res ||= store.read(K('res'), null);
+  try {
+    const r = await call('resources');
+    res = r.items || [];
+    store.write(K('res'), res);
+    setNet(true);
+  } catch (e) {
+    if (e.code === 'auth') return expired();
+    if (OFFLINE.includes(e.code)) setNet(false);
+    res ||= [];
+  }
+  if (ui.tab === 'me') paintSoft();
+}
+
+/** «فتح التطبيق» in the activity log, at most once per 30 minutes */
+function trackOpen() {
+  if (!S.token || !me()) return;
+  const k = K('opened');
+  const last = Number(store.read(k, 0)) || 0;
+  if (Date.now() - last < OPEN_EVERY) return;
+  store.write(k, Date.now());
+  call('track', { kind: 'open' }).catch(() => store.write(k, last)); // offline: try again next time
 }
 
 async function loadThread(id) {
@@ -533,6 +600,59 @@ function smart(text) {
   return urgent ? { urgent, core: line + tail } : null;
 }
 
+/* ------------------------------------------------------------------ news bar */
+const NEWS_KEY = 'a100.m.annx'; // dismissed items (per item id, on this phone)
+const NEWS_ICON = { urgent: 'alert', important: 'mega', info: 'bell' };
+const hexColor = (c) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? c : '');
+const safeLink = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : /^#\//.test(String(u || '')) ? `./${u}` : '');
+function liveNews() {
+  const gone = new Set(store.read(NEWS_KEY, []) || []);
+  const now = Date.now();
+  // the cached copy may be old: check the window again here
+  return (M.announcements || []).filter((a) => a && a.text
+    && (!a.startsAt || new Date(a.startsAt).getTime() <= now)
+    && (!a.endsAt || new Date(a.endsAt).getTime() > now)
+    && (a.level === 'urgent' || !gone.has(String(a.id))));
+}
+function paintNews(step = 0) {
+  const el = $('#m-news');
+  if (!el) return;
+  const items = S.token && S.me ? liveNews() : [];
+  if (!items.length) {
+    el.hidden = true;
+    el.innerHTML = '';
+    news.key = '';
+    clearInterval(news.timer);
+    news.timer = 0;
+    return;
+  }
+  news.i = (news.i + step + items.length) % items.length;
+  const a = items[news.i];
+  const lv = NEWS_ICON[a.level] ? a.level : 'info';
+  const key = `${a.id}|${news.i}|${items.length}|${a.text}`;
+  el.hidden = false;
+  if (key !== news.key) {
+    news.key = key;
+    const link = safeLink(a.link);
+    el.innerHTML = `<div class="mn-in lv-${lv}${step ? ' next' : ''}">
+      <span class="mn-ico">${icon(NEWS_ICON[lv])}</span>
+      <p>${esc(a.text)}</p>
+      ${link ? `<a class="mn-go" href="${esc(link)}" target="_blank" rel="noopener">التفاصيل${icon('external')}</a>` : ''}
+      ${items.length > 1 ? `<button type="button" class="mn-n" data-news-next aria-label="الخبر التالي">${news.i + 1}/${items.length}</button>` : ''}
+      ${lv !== 'urgent' ? `<button type="button" class="mn-x" data-news-x="${esc(String(a.id))}" aria-label="إخفاء هذا الخبر">${icon('x')}</button>` : ''}
+    </div>`;
+  }
+  if (items.length > 1 && !news.timer) news.timer = setInterval(() => { if (!document.hidden) paintNews(1); }, 7000);
+  if (items.length < 2 && news.timer) { clearInterval(news.timer); news.timer = 0; }
+}
+function dismissNews(id) {
+  const arr = (store.read(NEWS_KEY, []) || []).filter((x) => x !== id);
+  arr.push(id);
+  store.write(NEWS_KEY, arr.slice(-100));
+  news.key = '';
+  paintNews();
+}
+
 /* ------------------------------------------------------------------ screens */
 function row(t, i = 0) {
   const k = statusKey(t.status);
@@ -542,13 +662,15 @@ function row(t, i = 0) {
   const th = M.threads[t.id];
   const ph = phaseMeta(t.phase);
   const who = !mine(t) ? `<span>${esc(first(t.assignee))}</span>` : '';
+  const subs = Array.isArray(t.subs) ? t.subs : [];
+  const sb = subs.length ? `<span>${icon('tree')}${subs.filter(isDone).length}/${subs.length}</span>` : '';
   return `<li class="m-task s-${k}${isLate(t) ? ' late' : ''}${t._pending ? ' pend' : ''}${t.flag && !isDone(t) ? ' flag' : ''}" data-id="${esc(t.id)}"${can ? ' data-swipe' : ''} style="--i:${Math.min(i, 12)};--c:${ph.color}">
     ${can ? `<div class="mt-act" aria-hidden="true">${icon(nx === 'منجزة' ? 'check' : 'arrow')}<span>${esc(nx)}</span></div>` : ''}
     <div class="mt-in" data-open="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)}، ${esc(t.status)}، ${esc(relDue(t))}">
       <span class="mt-st" aria-hidden="true"></span>
       <div class="mt-body">
         <b>${esc(t.title)}</b>
-        <small><span class="tid">${t._new ? 'جديدة' : esc(t.id)}</span><span class="mt-due">${esc(relDue(t))}</span>${who}${ck ? `<span>${icon('checklist')}${ck}</span>` : ''}${th?.n ? `<span>${icon('chat')}${th.n}</span>` : ''}${t.flag && !isDone(t) ? `<span class="mt-flag">${icon('hand')}مساعدة</span>` : ''}${t._pending ? `<span class="mt-pend">${icon('upload')}بانتظار الإرسال</span>` : ''}</small>
+        <small><span class="tid">${t._new ? 'جديدة' : esc(t.id)}</span><span class="mt-due">${esc(relDue(t))}</span>${who}${ck ? `<span>${icon('checklist')}${ck}</span>` : ''}${sb}${th?.n ? `<span>${icon('chat')}${th.n}</span>` : ''}${t.flag && !isDone(t) ? `<span class="mt-flag">${icon('hand')}مساعدة</span>` : ''}${t._pending ? `<span class="mt-pend">${icon('upload')}بانتظار الإرسال</span>` : ''}</small>
       </div>
       ${can ? `<button type="button" class="mt-adv" data-adv="${esc(t.id)}" aria-label="انقلها إلى: ${esc(nx)}">${icon(nx === 'منجزة' ? 'check' : 'arrow')}</button>` : ''}
     </div>
@@ -584,7 +706,9 @@ function todayHTML() {
   const ph = CONFIG.PHASES[campaignPosition().i];
   const focus = [...late, ...now, ...soon];
   const hi = new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير';
-  const ann = M.announcements[0];
+  // team progress from the anonymous totals (members only receive their own tasks)
+  const pool = M.pub.length ? M.pub : sup() ? M.tasks : [];
+  const teamPct = pool.length ? Math.round((pool.filter(isDone).length / pool.length) * 100) : -1;
   const review = sup() ? all.filter((t) => t.status === 'مراجعة واعتماد').sort(byDue) : [];
   const help = sup() ? all.filter((t) => t.flag && !isDone(t)) : [];
   const rem = notesCache ? upcomingNotes(3) : [];
@@ -599,6 +723,7 @@ function todayHTML() {
       ${left ? `<b>${left}</b><span>${unit} على حفل المئوية</span>` : '<span>اليوم يوم الحفل 🎉</span>'}
       ${ph ? `<em style="--c:${ph.color}">${esc(ph.short)}</em>` : ''}
     </div>
+    ${teamPct >= 0 ? `<p class="mh-team">${icon('users')}<span>إنجاز الفريق</span><b>${teamPct}%</b><i style="--w:${teamPct}%"></i></p>` : ''}
     ${doneToday ? `<p class="mh-done">${icon('sparkle')} أنجزت اليوم ${nTasks(doneToday)}، أحسنت!</p>` : ''}
   </section>
   <div class="m-tiles">
@@ -607,7 +732,6 @@ function todayHTML() {
     <a class="m-tile" href="#/tasks" data-filter="open"><b>${open.length}</b><span>مفتوحة</span></a>
   </div>
   ${promoHTML()}
-  ${ann ? `<div class="m-ann">${icon('mega')}<div><p>${linkify(ann.text)}</p><small>${esc(ann.by)} · ${esc(timeAgo(ann.at))}</small></div></div>` : ''}
   ${review.length ? `<section class="m-sec"><h2>${icon('eye')} بانتظار اعتمادك <small>${review.length}</small></h2>${list(review.slice(0, 4))}${review.length > 4 ? `<a class="m-more" href="#/tasks" data-filter="review" data-scope="all">عرض الكل (${review.length})</a>` : ''}</section>` : ''}
   ${help.length ? `<section class="m-sec"><h2>${icon('hand')} طلبات مساعدة <small>${help.length}</small></h2>${list(help.slice(0, 4))}</section>` : ''}
   <section class="m-sec">
@@ -622,6 +746,7 @@ function todayHTML() {
       ${client() ? '' : `<button type="button" data-go="#/new/task">${icon('plus')}<span>مهمة جديدة</span></button>`}
       <button type="button" data-go="#/new/note">${icon('note')}<span>ملاحظة</span></button>
       ${SR ? `<button type="button" data-go="#/new/note?mic=1">${icon('mic')}<span>ملاحظة بالصوت</span></button>` : ''}
+      ${client() ? '' : `<button type="button" data-go="#/new/suggest">${icon('bulb')}<span>اقتراح</span></button>`}
       <button type="button" data-report>${icon('share')}<span>تقريري اليوم</span></button>
     </div>
   </section>`;
@@ -745,11 +870,97 @@ function pushHTML() {
   if (pushState === 'install') return '<p>على الآيفون: ثبّت التطبيق على الشاشة الرئيسية أولاً، ثم افتحه من الأيقونة وفعّل الإشعارات.</p>';
   return '<p class="muted">هذا المتصفح لا يدعم إشعارات الجوال.</p>';
 }
+/* «اقتراحاتي» (members) or the team's suggestions with a reply (supervisors) */
+function sugItem(x) {
+  const st = SUG_ST[x.status] || 'new';
+  const who = sup() ? (x.anon && !x.by ? 'بدون اسم' : x.by || 'بدون اسم') : '';
+  return `<li class="sg-item st-${st}${x._pending ? ' pend' : ''}">
+    <div class="sg-top">${x.kind ? `<span class="sg-kind">${esc(x.kind)}</span>` : ''}<span class="sg-st">${x._pending ? `${icon('upload')}بانتظار الإرسال` : esc(x.status || 'جديد')}</span>${x.anon ? `<span class="sg-anon">${icon('lock')}بدون اسم</span>` : ''}</div>
+    <p>${esc(x.text)}</p>
+    <small>${who ? `${esc(who)} · ` : ''}${esc(timeAgo(x.at))}${x.task ? ` · ${icon('link')}${esc(x.task)}` : ''}</small>
+    ${x.reply ? `<div class="sg-reply"><b>${icon('chat')} ردّ ${esc(x.replyBy || 'المشرف')}</b><p>${esc(x.reply)}</p>${x.replyAt ? `<small>${esc(timeAgo(x.replyAt))}</small>` : ''}</div>` : ''}
+    ${sup() && !x._pending && x.id ? `<button type="button" class="btn ghost sm" data-sug-reply="${esc(String(x.id))}">${icon('chat')} ${x.reply ? 'تعديل الرد' : 'رد / تغيير الحالة'}</button>` : ''}
+  </li>`;
+}
+function sugsHTML() {
+  if (client()) return '';
+  const queued = pend.filter((x) => x.kind === 'suggest').map((x) => ({ ...x.body, at: new Date(x.at).toISOString(), status: 'جديد', _pending: true, mine: true }));
+  const all = [...queued, ...(sugs || [])];
+  const addBtn = `<button type="button" class="btn ghost sm" data-go="#/new/suggest">${icon('plus')} اقتراح</button>`;
+  if (!sup()) {
+    const arr = all.filter((x) => x.mine !== false);
+    return `<section class="m-card m-sugs" id="m-sugs">
+      <h2>${icon('bulb')} اقتراحاتي ${addBtn}</h2>
+      ${!sugs && !queued.length ? '<p class="muted"><span class="spinner"></span></p>'
+        : arr.length ? `<ul class="sg-list">${arr.slice(0, 20).map(sugItem).join('')}</ul>`
+        : '<p class="muted">لم ترسل اقتراحات بعد. كل فكرة صغيرة قد تصنع فرقاً، والمشرف يرد على كل اقتراح.</p>'}
+    </section>`;
+  }
+  const fresh = all.filter((x) => x.status === 'جديد');
+  const arr = ui.sugAll ? all : fresh;
+  return `<section class="m-card m-sugs" id="m-sugs">
+    <h2>${icon('bulb')} اقتراحات الفريق ${fresh.length ? `<small class="sg-new">${fresh.length} جديد</small>` : ''} ${addBtn}</h2>
+    <div class="m-seg wide" role="group" aria-label="عرض الاقتراحات"><button type="button" data-sug-all="0" class="${ui.sugAll ? '' : 'on'}">الجديدة</button><button type="button" data-sug-all="1" class="${ui.sugAll ? 'on' : ''}">الكل (${all.length})</button></div>
+    ${!sugs && !queued.length ? '<p class="muted"><span class="spinner"></span></p>'
+      : arr.length ? `<ul class="sg-list">${arr.slice(0, 40).map(sugItem).join('')}</ul>`
+      : `<p class="muted">${ui.sugAll ? 'لا اقتراحات بعد.' : 'لا اقتراحات جديدة. كلها رُدّ عليها 👏'}</p>`}
+  </section>`;
+}
+async function replySug(id) {
+  const x = (sugs || []).find((y) => String(y.id) === String(id));
+  if (!x) return;
+  const r = await modal({
+    title: 'الرد على الاقتراح',
+    body: `<p class="muted" style="white-space:pre-line">${esc(short(x.text, 300))}</p>
+      <label class="field"><span>الحالة</span><select name="st">${Object.keys(SUG_ST).map((s) => `<option${s === x.status ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+      <label class="field"><span>ردّك (يصل لصاحب الاقتراح)</span><textarea name="reply" rows="4" maxlength="2000">${esc(x.reply || '')}</textarea></label>`,
+    actions: [{ label: 'حفظ', primary: true, value: (f) => ({ status: f.st.value, reply: f.reply.value.trim() }) }, { label: 'إلغاء', value: null }],
+  });
+  if (!r) return;
+  try {
+    const out = await call('replySuggestion', { id: x.id, status: r.status, reply: r.reply });
+    if (out.item) Object.assign(x, out.item);
+    store.write(K('sugs'), sugs);
+    M.suggestNew = sugs.filter((y) => y.status === 'جديد').length;
+    toast('حُفظ الرد ووصل تنبيه لصاحب الاقتراح', 'ok');
+    paintSoft();
+  } catch (e) {
+    toast(OFFLINE.includes(e.code) ? 'الرد يحتاج اتصالاً بالإنترنت' : e.message, 'err');
+  }
+}
+
+/* «روابط مهمة»: pinned first, then by category */
+function resHTML() {
+  const head = `<h2>${icon('book')} روابط مهمة</h2>`;
+  if (!res) return `<section class="m-card m-res" id="m-res">${head}<p class="muted"><span class="spinner"></span></p></section>`;
+  if (!res.length) return `<section class="m-card m-res" id="m-res">${head}<p class="muted">لا روابط بعد. يضيفها المشرفون من الموقع.</p></section>`;
+  const item = (x) => {
+    const url = /^https?:\/\//i.test(x.url || '') ? x.url : '';
+    const inner = `${icon(x.pinned ? 'tack' : url ? 'link' : 'note')}<span><b>${esc(x.title)}</b>${x.body ? `<small>${esc(short(x.body, 110))}</small>` : ''}</span>${url ? icon('external') : ''}`;
+    return `<li class="${x.pinned ? 'pin' : ''}">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${inner}</a>` : `<div>${inner}</div>`}</li>`;
+  };
+  const pinned = res.filter((x) => x.pinned);
+  const cats = [];
+  res.filter((x) => !x.pinned).forEach((x) => {
+    const c = x.category || 'أخرى';
+    let g = cats.find((y) => y[0] === c);
+    if (!g) cats.push(g = [c, []]);
+    g[1].push(x);
+  });
+  return `<section class="m-card m-res" id="m-res">${head}
+    ${pinned.length ? `<ul class="rs-list">${pinned.map(item).join('')}</ul>` : ''}
+    ${cats.map(([c, xs]) => `<h3 class="rs-cat">${esc(c)}<small>${xs.length}</small></h3><ul class="rs-list">${xs.map(item).join('')}</ul>`).join('')}
+    ${!net ? `<p class="m-sub">${icon('offline')} آخر نسخة محفوظة على جوالك</p>` : ''}
+  </section>`;
+}
+
 function meHTML() {
   const u = S.me;
   const n = pend.length;
   const th = document.documentElement.dataset.theme || 'auto';
   return `<section class="m-prof">${avatar(u.name, 'lg')}<div><h1>${esc(u.name)}</h1><p>${esc(u.title || titleOf(u.name) || 'عضو الفريق')}${sup() ? ' · مشرف' : client() ? ' · اطلاع' : ''}</p></div></section>
+  ${sugsHTML()}
+  ${resHTML()}
   <section class="m-card">
     <h2>${icon('sync')} المزامنة</h2>
     <p class="m-state ${net ? 'ok' : 'bad'}"><i></i>${net ? (live?.up ? 'متصل · تحديث لحظي' : 'متصل') : 'بدون اتصال: تعمل من النسخة المحفوظة على جوالك'}</p>
@@ -813,6 +1024,7 @@ function paint(full = false) {
   $('#m-top').innerHTML = topHTML();
   $('#m-tabs').innerHTML = tabsHTML();
   paintNet();
+  paintNews();
   document.title = `${M.unread ? `(${M.unread}) ` : ''}المئوية · ${TITLES[ui.tab]}`;
   const v = $('#m-view');
   if (full || painted !== ui.tab) {
@@ -856,17 +1068,23 @@ function route() {
   const q = new URLSearchParams(qs);
   if (!painted) paint(true);
   if (a === 't' && b) { openTaskSheet(decodeURIComponent(b)); return; }
-  if (a === 'new') { openAddSheet(b === 'note' ? 'note' : 'task', { text: q.get('text') || '', task: q.get('task') || '', mic: q.get('mic') === '1' }); return; }
+  if (a === 'new') { openAddSheet(['note', 'suggest'].includes(b) ? b : 'task', { text: q.get('text') || '', task: q.get('task') || '', mic: q.get('mic') === '1' }); return; }
   if (a === 'note' && b) { openNoteSheet(decodeURIComponent(b)); return; }
   sheet.fromApp = false;
   closeSheet(false);
-  const t = SCREENS[a] ? a : 'today';
+  const t = SCREENS[ALIAS[a] || a] ? ALIAS[a] || a : 'today';
   const changed = t !== ui.tab || painted !== t;
   ui.tab = t;
   if (changed && document.startViewTransition && !reduced.matches) document.startViewTransition(() => paint(true));
   else paint(changed);
   if (t === 'notes') refreshNotes();
   if (t === 'inbox') loadInbox();
+  if (t === 'me') {
+    Promise.all([client() ? null : loadSugs(), loadRes()]).then(() => {
+      const to = a === 'suggest' ? '#m-sugs' : a === 'library' ? '#m-res' : '';
+      if (to && ui.tab === 'me') $(to)?.scrollIntoView({ block: 'start', behavior: reduced.matches ? 'auto' : 'smooth' });
+    });
+  }
 }
 
 /* ------------------------------------------------------------------ sheets */
@@ -900,6 +1118,7 @@ function closeSheet(viaUI = true) {
 function openTaskSheet(id) {
   const fresh = sheet.kind !== 'task' || sheet.id !== id;
   if (fresh) {
+    sheet.miss = false;
     showSheet('<div class="ms"><div data-ms-main></div><section class="ms-chat" data-ms-chat hidden></section></div>', 'task', id);
     chatBox();
   }
@@ -916,7 +1135,13 @@ function openTaskSheet(id) {
       }).catch(() => {});
     }
   }
-  if (!t) pull(true).then(() => { if (sheet.kind === 'task' && sheet.id === id) paintSheet(); });
+  if (!t) {
+    pull(true).then((ok) => {
+      if (sheet.kind !== 'task' || sheet.id !== id) return;
+      sheet.miss = ok || net; // fresh data and still not there: not one of my tasks
+      paintSheet();
+    });
+  }
 }
 function chatBox() {
   const el = $('#m-sheet [data-ms-chat]');
@@ -951,7 +1176,8 @@ function paintSheet() {
   // keep whatever the person is typing (link, new checklist step) across a repaint
   const a = document.activeElement;
   const keep = a && main.contains(a) && a.name ? { name: a.name, value: a.value, s: a.selectionStart, e: a.selectionEnd } : null;
-  main.innerHTML = t ? taskMainHTML(t) : `<header class="ms-head"><span class="tid">${esc(sheet.id)}</span><button type="button" class="icon-btn ms-x" data-close aria-label="إغلاق">${icon('x')}</button></header><div class="m-empty">${net ? '<span class="spinner"></span><p>جارٍ تحميل المهمة…</p>' : `${icon('offline')}<p>هذه المهمة غير محفوظة على جوالك بعد. افتحها عند الاتصال.</p>`}</div>`;
+  main.innerHTML = t ? taskMainHTML(t) : `<header class="ms-head"><span class="tid">${esc(sheet.id)}</span><button type="button" class="icon-btn ms-x" data-close aria-label="إغلاق">${icon('x')}</button></header><div class="m-empty">${net && sheet.miss ? `${icon('lock')}<p>هذه المهمة ليست ضمن مهامك، أو لم تعد موجودة. تظهر لك هنا مهامك والمهام المشترك فيها فقط.</p>`
+    : net ? '<span class="spinner"></span><p>جارٍ تحميل المهمة…</p>' : `${icon('offline')}<p>هذه المهمة غير محفوظة على جوالك بعد. افتحها عند الاتصال.</p>`}</div>`;
   if (keep) {
     const el = main.querySelector(`[name="${keep.name}"]`);
     if (el) { el.value = keep.value; el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch { /* not a text field */ } }
@@ -971,13 +1197,16 @@ function taskMainHTML(t) {
   const co = withList(t);
   const ck = Array.isArray(t.checklist) ? t.checklist : [];
   const ckDone = ck.filter((x) => x.d).length;
+  const pj = t.project ? M.projects.find((p) => p.id === t.project) : null;
   return `
   <header class="ms-head">
     <span class="tid">${t._new ? 'جديدة' : esc(t.id)}</span>
     <span class="phase-chip" style="--c:${ph.color}">${esc(ph.short)}</span>
+    ${t.project ? `<span class="ms-proj" style="--c:${hexColor(pj?.color) || 'var(--act)'}">${icon('folder')}${esc(short(pj?.name || t.project, 24))}</span>` : ''}
     ${t._pending ? `<span class="ms-pend">${icon('upload')} بانتظار الإرسال</span>` : ''}
     <button type="button" class="icon-btn ms-x" data-close aria-label="إغلاق">${icon('x')}</button>
   </header>
+  ${t.parent ? crumbHTML(t) : ''}
   <h2 class="ms-title">${esc(t.title)}</h2>
   <div class="ms-meta">
     <span class="${isLate(t) ? 'bad' : ''}">${icon('clock')}${esc(relDue(t))}${t.due ? ` · ${esc(fmtDate(t.due, true))}` : ''}</span>
@@ -996,6 +1225,7 @@ function taskMainHTML(t) {
     ${ck.length ? `<ul>${ck.map((x, i) => `<li class="${x.d ? 'done' : ''}"><label><input type="checkbox" data-ck="${i}" ${x.d ? 'checked' : ''}${can ? '' : ' disabled'}><span>${esc(x.t)}</span></label></li>`).join('')}</ul>` : ''}
     ${can ? `<form class="ms-ckadd" data-ckadd><input name="step" placeholder="أضف خطوة…" maxlength="200" enterkeyhint="done" aria-label="خطوة جديدة"><button class="icon-btn sm" aria-label="إضافة الخطوة">${icon('plus')}</button></form>` : ''}
   </section>` : ''}
+  ${subsHTML(t)}
   ${t.link || can ? `<section class="ms-link">
     <h3>${icon('link')} رابط التسليم</h3>
     ${can ? `<form class="link-row" data-link><input type="url" name="link" value="${esc(t.link || '')}" placeholder="https://drive.google.com/…" inputmode="url" dir="ltr" aria-label="رابط التسليم"><button class="btn ghost sm">حفظ</button>${t.link ? `<a class="icon-btn sm" href="${esc(t.link)}" target="_blank" rel="noopener" aria-label="فتح الرابط">${icon('external')}</a>` : ''}</form>`
@@ -1012,15 +1242,68 @@ function taskMainHTML(t) {
   </div>`;
 }
 
-/* quick add: a task or a private note */
+/* parent breadcrumb: tappable only when the parent is one of my tasks (members only receive their own) */
+function crumbHTML(t) {
+  const p = findTask(t.parent);
+  const gp = p?.parent ? findTask(p.parent) : null;
+  const bit = (id, title, ok) => (ok ? `<button type="button" data-sub="${esc(id)}">${esc(short(title, 34))}</button>` : `<span>${esc(short(title, 34))}</span>`);
+  return `<nav class="ms-crumb" aria-label="المهمة الأم">${icon('corner')}
+    ${p?.parent ? `${bit(p.parent, gp?.title || p.parentTitle || p.parent, !!gp)}<i aria-hidden="true">‹</i>` : ''}
+    ${bit(t.parent, p?.title || t.parentTitle || t.parent, !!p)}</nav>`;
+}
+/** nesting level of a task: 1 = top, max 3 */
+function levelOf(t) {
+  if (!t.parent) return 1;
+  const p = findTask(t.parent);
+  return p?.parent ? 3 : 2;
+}
+/* «المهام الفرعية»: from t.subs (+ ones still waiting in the outbox), add form for owners */
+function subsHTML(t) {
+  const subs = Array.isArray(t.subs) ? t.subs : [];
+  const queued = t._new ? [] : view().filter((x) => x._new && x.parent === t.id);
+  const all = [...subs, ...queued];
+  const canAdd = !t._new && !client() && (sup() || mine(t)) && levelOf(t) < 3;
+  if (!all.length && !canAdd) return '';
+  const done = all.filter(isDone).length;
+  const pct = all.length ? Math.round((done / all.length) * 100) : 0;
+  const li = (x) => {
+    const ok = !!findTask(x.id);
+    const body = `<span class="mt-st" aria-hidden="true"></span><span class="sb-t"><b>${esc(x.title)}</b><small>${x._new ? `${icon('upload')}بانتظار الإرسال` : esc(x.status)}${x.assignee && x.assignee !== me() ? ` · ${esc(first(x.assignee))}` : ''}${x.due ? ` · ${esc(relDue({ ...x, status: x.status || 'لم تبدأ' }))}` : ''}</small></span>`;
+    return `<li class="s-${statusKey(x.status)}${x._new ? ' pend' : ''}">${ok ? `<button type="button" data-sub="${esc(x.id)}">${body}${icon('arrow')}</button>` : `<div>${body}</div>`}</li>`;
+  };
+  return `<section class="ms-ck ms-subs">
+    <h3>${icon('tree')} المهام الفرعية${all.length ? ` <small>${done}/${all.length}</small><span class="ck-bar"><i style="width:${pct}%"></i></span>` : ''}</h3>
+    ${all.length ? `<ul class="sb-list">${all.map(li).join('')}</ul>` : ''}
+    ${canAdd ? `<form class="ms-ckadd ms-subadd" data-subadd>
+      <input name="sub" placeholder="أضف مهمة فرعية…" maxlength="200" enterkeyhint="done" aria-label="مهمة فرعية جديدة">
+      <label class="qchip qa-date sb-due" title="الموعد (اختياري)">${icon('calendar')}<input type="date" name="sdue" aria-label="موعد المهمة الفرعية (اختياري)"></label>
+      <button class="icon-btn sm" aria-label="إضافة المهمة الفرعية">${icon('plus')}</button>
+    </form>` : ''}
+  </section>`;
+}
+async function addSub(t, f) {
+  const title = f.sub.value.trim();
+  if (!title) { f.sub.focus(); return; }
+  const due = f.sdue.value || '';
+  const task = { cid: uid('c'), title: title.slice(0, 200), phase: t.phase, parent: t.id, project: t.project || '', due };
+  f.sub.value = '';
+  f.sdue.value = '';
+  await queue('task', 'addTask', { task }, `مهمة فرعية: ${short(title, 30)}`);
+  buzz(10);
+  if (!net) toast('حُفظت على جوالك وستُرسل عند الاتصال', 'info');
+  paintSoft();
+}
+
+/* quick add: a task, a private note or a suggestion */
 function openAddSheet(kind, pre = {}) {
   const k = client() ? 'note' : kind;
-  Object.assign(add, { kind: k, due: '', dueAuto: false, prAuto: false, pr: '2 - مهمة', phase: curPhase(), who: me(), color: '', rem: null, task: pre.task || '', pinned: false });
+  Object.assign(add, { kind: k, due: '', dueAuto: false, prAuto: false, pr: '2 - مهمة', phase: curPhase(), who: me(), color: '', rem: null, task: pre.task || '', pinned: false, skind: SUG_KINDS[0], anon: false });
   showSheet(`<div class="qa">
     <header class="ms-head">
-      <div class="m-seg qa-kind" role="group" aria-label="نوع الإضافة">${client() ? '' : `<button type="button" data-kind="task">${icon('target')} مهمة</button>`}<button type="button" data-kind="note">${icon('lock')} ملاحظة خاصة</button></div>
+      <div class="m-seg qa-kind" role="group" aria-label="نوع الإضافة">${client() ? '' : `<button type="button" data-kind="task">${icon('target')} مهمة</button>`}<button type="button" data-kind="note">${icon('lock')} ملاحظة</button>${client() ? '' : `<button type="button" data-kind="suggest">${icon('bulb')} اقتراح</button>`}</div>
       <button type="button" class="icon-btn ms-x" data-close aria-label="إغلاق">${icon('x')}</button>
     </header>
+    <p class="qa-cheer" data-cheer hidden>${icon('bulb')}<span>عندك فكرة؟ اكتبها ولا تتردد</span></p>
     <div class="qa-text"><textarea data-text rows="3" maxlength="3000" aria-label="النص">${esc(pre.text || '')}</textarea>${SR ? `<button type="button" class="qa-mic" data-mic aria-label="إملاء صوتي">${icon('mic')}</button>` : ''}</div>
     <p class="qa-hint" data-hint hidden></p>
     <div data-opts></div>
@@ -1056,8 +1339,14 @@ function paintAddOpts() {
   if (!el) return;
   $$('#m-sheet [data-kind]').forEach((b) => b.classList.toggle('on', b.dataset.kind === add.kind));
   const ta = $('#m-sheet [data-text]');
-  if (ta && sheet.kind === 'add') ta.placeholder = add.kind === 'task' ? 'ما المهمة؟ مثال: تصميم بوستر التشويق بكرة' : 'فكرة، تذكير، رقم مهم… لا يراها أحد غيرك';
-  el.innerHTML = add.kind === 'task' ? taskOpts() : noteOpts();
+  if (ta && sheet.kind === 'add') {
+    ta.placeholder = add.kind === 'task' ? 'ما المهمة؟ مثال: تصميم بوستر التشويق بكرة'
+      : add.kind === 'suggest' ? 'فكرة محتوى، طريقة أسهل للشغل، مشكلة لاحظتها… يقرؤها المشرف ويرد عليك'
+      : 'فكرة، تذكير، رقم مهم… لا يراها أحد غيرك';
+  }
+  const cheer = $('#m-sheet [data-cheer]');
+  if (cheer) cheer.hidden = add.kind !== 'suggest';
+  el.innerHTML = add.kind === 'task' ? taskOpts() : add.kind === 'suggest' ? suggestOpts() : noteOpts();
 }
 function taskOpts() {
   const t0 = today();
@@ -1071,6 +1360,11 @@ function taskOpts() {
   <div class="qa-row"><span>${icon('flag')} الأولوية</span><div class="qa-chips">${prs.map((p) => `<button type="button" class="qchip pr-${esc(p[0])}${add.pr === p ? ' on' : ''}" data-pr="${esc(p)}">${esc(p.replace(/^\d+\s*-\s*/, ''))}</button>`).join('')}</div></div>
   <div class="qa-row"><span>${icon('gantt')} المرحلة</span><div class="qa-chips">${phases.map((p) => { const m = phaseMeta(p); return `<button type="button" class="qchip qa-ph${add.phase === p ? ' on' : ''}" style="--c:${m.color}" data-ph="${esc(p)}">${esc(m.short)}</button>`; }).join('')}</div></div>
   ${sup() && team.length ? `<div class="qa-row"><span>${icon('user')} المسؤول</span><select class="sel" data-who aria-label="المسؤول">${team.map((x) => `<option value="${esc(x.name)}"${x.name === add.who ? ' selected' : ''}>${esc(x.name)}${x.title ? ` · ${esc(x.title)}` : ''}</option>`).join('')}</select></div>` : ''}`;
+}
+function suggestOpts() {
+  return `
+  <div class="qa-row"><span>${icon('bulb')} نوع الاقتراح</span><div class="qa-chips">${SUG_KINDS.map((k) => `<button type="button" class="qchip${add.skind === k ? ' on' : ''}" data-skind="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
+  <label class="set-tog qa-anon"><input type="checkbox" data-anon ${add.anon ? 'checked' : ''}><span>بدون اسم<small>لن يظهر اسمك للمشرفين، وستبقى ترى الرد عليه في «اقتراحاتي»</small></span></label>`;
 }
 function noteOpts() {
   const mineOpen = view().filter((t) => mine(t) && !isDone(t) && !t._new).sort(byDue);
@@ -1102,7 +1396,7 @@ function onAddText() {
 async function saveAdd(btn) {
   const ta = $('#m-sheet [data-text]');
   const text = ta.value.trim();
-  if (!text) { ta.focus(); toast(add.kind === 'task' ? 'اكتب اسم المهمة' : 'اكتب الملاحظة أولاً', 'err'); return; }
+  if (!text) { ta.focus(); toast(add.kind === 'task' ? 'اكتب اسم المهمة' : add.kind === 'suggest' ? 'اكتب اقتراحك أولاً' : 'اكتب الملاحظة أولاً', 'err'); return; }
   stopMic();
   btn.classList.add('busy');
   onAddText(); // the latest wording decides the date
@@ -1115,6 +1409,15 @@ async function saveAdd(btn) {
     closeSheet();
     buzz(12);
     toast(net ? 'تمت الإضافة' : 'حُفظت على جوالك وستُرسل عند الاتصال', net ? 'ok' : 'info');
+    paintSoft();
+    return;
+  }
+  if (add.kind === 'suggest') {
+    // queued like tasks: the cid makes a replay safe (the server ignores a second copy)
+    await queue('suggest', 'suggest', { text: text.slice(0, 2000), kind: add.skind || SUG_KINDS[0], anon: !!add.anon, cid: uid('s') }, `اقتراح: ${short(text, 30)}`);
+    closeSheet();
+    buzz(12);
+    toast(net ? 'شكراً لك! وصل اقتراحك للمشرفين 💡' : 'حُفظ اقتراحك على جوالك وسيُرسل عند الاتصال', net ? 'ok' : 'info');
     paintSoft();
     return;
   }
@@ -1166,6 +1469,7 @@ function wireSheet() {
     if (sheet.kind === 'task') {
       const t = findTask(sheet.id);
       if (!t) return;
+      if (el.dataset.sub) { go(`#/t/${encodeURIComponent(el.dataset.sub)}`); return; }
       if (el.dataset.st) setStatus(t, el.dataset.st, el);
       else if (el.matches('[data-approve]')) review(t, true, el);
       else if (el.matches('[data-rework]')) review(t, false, el);
@@ -1184,6 +1488,7 @@ function wireSheet() {
     if (el.dataset.ph) { add.phase = el.dataset.ph; paintAddOpts(); return; }
     if ('rem' in el.dataset) { add.rem = el.dataset.rem ? { l: el.dataset.rl, iso: el.dataset.rem } : null; paintAddOpts(); return; }
     if ('color' in el.dataset) { add.color = el.dataset.color; paintAddOpts(); return; }
+    if (el.dataset.skind) { add.skind = el.dataset.skind; paintAddOpts(); return; }
     if (el.matches('[data-unsmart]')) {
       if (add.dueAuto) { add.due = ''; }
       if (add.prAuto) { add.pr = '2 - مهمة'; }
@@ -1209,6 +1514,7 @@ function wireSheet() {
       return;
     }
     if (el.matches('[data-who]')) add.who = el.value;
+    if (el.matches('[data-anon]')) add.anon = el.checked;
     if (el.matches('[data-ntask]')) add.task = el.value;
   });
   boxEl.addEventListener('submit', (e) => {
@@ -1216,6 +1522,7 @@ function wireSheet() {
     const f = e.target;
     const t = findTask(sheet.id);
     if (!t) return;
+    if (f.matches('[data-subadd]')) { addSub(t, f); return; }
     if (f.matches('[data-send]')) { const v = f.text.value; f.text.value = ''; f.text.style.height = ''; sendMsg(t, v); return; }
     if (f.matches('[data-ckadd]')) {
       const v = f.step.value.trim();
@@ -1318,6 +1625,8 @@ const HANDLERS = [
     }
     if (x?.task) go(`#/t/${encodeURIComponent(x.task)}`);
     else if (x?.kind === 'remind') go('#/notes');
+    else if (x?.kind === 'suggest') go('#/suggest');
+    else if (x?.kind === 'library') go('#/library');
     else paintSoft();
   }],
   ['readall', async () => {
@@ -1357,6 +1666,10 @@ const HANDLERS = [
   ['logout', () => doLogout()],
   ['shareApp', () => shareOut(`تطبيق غرفة عمليات المئوية: مهامك وملاحظاتك وتنبيهاتك على الجوال، ويعمل حتى بدون إنترنت.\n${appURL()}`, 'تطبيق المئوية')],
   ['focusStop', () => { stopFocus(); toast('أُنهيت جلسة التركيز'); }],
+  ['newsX', (el) => dismissNews(el.dataset.newsX)],
+  ['newsNext', () => { paintNews(1); }],
+  ['sugReply', (el) => replySug(el.dataset.sugReply)],
+  ['sugAll', (el) => { ui.sugAll = el.dataset.sugAll === '1'; paintSoft(); }],
 ];
 const HSEL = HANDLERS.map(([k]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`).join(',');
 
@@ -1474,6 +1787,7 @@ function wirePull() {
     await pull(true);
     if (ui.tab === 'notes') await refreshNotes(true);
     if (ui.tab === 'inbox') await loadInbox();
+    if (ui.tab === 'me') await Promise.all([client() ? null : loadSugs(), loadRes()]);
     ptr.classList.remove('spin');
     if (!net) toast('بدون اتصال: تعرض آخر نسخة محفوظة على جوالك', 'info');
   });
@@ -1505,6 +1819,7 @@ function showLogin(msg = '') {
   $('#m-top').innerHTML = '';
   $('#m-tabs').innerHTML = '';
   $('#m-focus')?.remove();
+  paintNews();
   $('#m-view').innerHTML = loginHTML(msg);
   $('#m-splash')?.remove();
   document.title = 'المئوية · تسجيل الدخول';
@@ -1524,7 +1839,7 @@ async function doLogin(f) {
   const btn = $('button.primary', f);
   btn.classList.add('busy');
   try {
-    const r = await api.call('login', { name, password: pw });
+    const r = await api.call('login', { src: 'app', name, password: pw });
     const last = store.read('a100.m.last', '');
     // never send someone else's offline changes with this person's account
     if (last && last !== r.user.name) { await box.clear(); pend = []; }
@@ -1562,7 +1877,7 @@ async function doNewPw(f) {
   const btn = $('button.primary', f);
   btn.classList.add('busy');
   try {
-    const r = await api.call('setPassword', { token: S.token, old: f.old.value, password: f.pw.value });
+    const r = await call('setPassword', { old: f.old.value, password: f.pw.value });
     setSession(r.token, r.user);
     toast('تم حفظ كلمة المرور');
     enter();
@@ -1581,7 +1896,7 @@ async function changePw() {
   });
   if (!res) return;
   try {
-    const r = await api.call('setPassword', { token: S.token, old: res.old, password: res.pw });
+    const r = await call('setPassword', { old: res.old, password: res.pw });
     setSession(r.token, r.user);
     toast('تم حفظ كلمة المرور');
   } catch (e) { toast(e.message, 'err'); }
@@ -1597,17 +1912,21 @@ async function doLogout() {
   if (!ok) return;
   const name = me();
   const token = S.token;
-  disablePush((action, payload = {}) => api.call(action, { token, ...payload })).catch(() => {});
+  const callAs = (action, payload = {}) => api.call(action, { src: 'app', token, ...payload });
+  // stop push, then end the session on the server too (best effort: never blocks signing out for long)
+  await Promise.race([disablePush(callAs).catch(() => {}).then(() => callAs('logout')).catch(() => {}), sleep(3000)]);
   await box.clear();
   pend = [];
   kv.del('token').catch(() => {});
   kv.del('owner').catch(() => {});
-  ['cache', 'threads', 'inbox', 'focus'].forEach((k) => store.write(`a100.m.${k}.${name}`, null));
+  ['cache', 'threads', 'inbox', 'focus', 'sugs', 'res', 'opened'].forEach((k) => store.write(`a100.m.${k}.${name}`, null));
   setSession('', null);
   document.dispatchEvent(new CustomEvent('a100:logout', { detail: { name, token, expired: false } }));
   live?.setMe('');
-  Object.assign(M, { tasks: [], team: [], unread: 0, announcements: [], threads: {}, version: '', savedAt: 0 });
+  Object.assign(M, { tasks: [], pub: [], projects: [], team: [], unread: 0, suggestNew: 0, announcements: [], threads: {}, version: '', savedAt: 0 });
   inbox = null;
+  sugs = null;
+  res = null;
   threads = {};
   notesCache = null;
   setBadge(0);
@@ -1642,6 +1961,7 @@ async function startApp() {
     paintSoft();
   });
   refreshNotes();
+  trackOpen();
   if (!live && typeof WebSocket !== 'undefined') live = startLive({ onBump: debounce(() => pull(true), 600), onState: () => paintNet() });
   live?.setMe(me());
   paintFocus();
@@ -1670,7 +1990,7 @@ function boot() {
   addEventListener('hashchange', route);
   addEventListener('online', () => { setNet(true); pull(true); });
   addEventListener('offline', () => setNet(false));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token) { flush(); pull(); paintFocus(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token) { flush(); pull(); paintFocus(); trackOpen(); } });
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (S.token) paintSoft(); });
   addEventListener('appinstalled', () => { installEvt = null; toast('تم تثبيت «المئوية» على جوالك 🎉', 'gold'); if (S.token) paintSoft(); });
   navigator.serviceWorker?.addEventListener('message', (e) => {
@@ -1678,7 +1998,7 @@ function boot() {
     if (d.type === 'synced') { readPending().then(() => { paintNet(); pull(true); }); showFailed(); }
     if (d.type === 'push' && S.token) { inbox = null; pull(true); if (ui.tab === 'inbox') loadInbox(); }
     if (d.type === 'open' && d.url) {
-      const m = /#\/(t\/[^?#]+|notes|me|inbox|tasks|today)/.exec(d.url);
+      const m = /#\/(t\/[^?#]+|notes|me|inbox|tasks|today|suggest|library)/.exec(d.url);
       if (m) go(`#/${m[1]}`);
     }
   });

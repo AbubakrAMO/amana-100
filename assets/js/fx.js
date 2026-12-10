@@ -1,4 +1,7 @@
-// Motion layer: edge shine that follows the pointer, scroll reveals, count-ups, hero tilt.
+// Motion layer: edge shine that follows the pointer, scroll reveals, count-ups, hero tilt,
+// scroll progress bar, section-head line draw, metro train glide and a light hero parallax.
+import { prefs } from './state.js';
+
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const scrollTimeline = CSS.supports?.('animation-timeline: view()');
 const counted = new Set();
@@ -40,6 +43,66 @@ export function enhance(root = document) {
   }
   root.querySelectorAll('[data-count]').forEach(countUp);
   root.querySelectorAll('[data-stagger]').forEach((g) => [...g.children].forEach((c, i) => c.style.setProperty('--i', i)));
+  initScroll();
+  const replay = !root.classList?.contains('soft'); // data refreshes redraw the page: do not replay entrances
+  root.querySelectorAll('.sec-head').forEach((h) => drawLine(h, replay));
+  root.querySelectorAll('.metro').forEach((m) => glideTrain(m, replay));
+  hero = root.querySelector?.('.hero') || hero;
+}
+
+const still = () => reduce.matches || prefs.get('motion') === false;
+
+/* ---- section heads: a thin accent line draws under the title when it comes into view */
+let lio;
+function drawLine(h, replay) {
+  if (!replay || still()) { h.classList.add('drawn'); return; }
+  lio ||= new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('drawn'); lio.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
+  lio.observe(h);
+}
+
+/* ---- metro: the train starts at the first station and glides to today's position (transform only) */
+let mio;
+function glideTrain(m, replay) {
+  const track = m.querySelector('.metro-track');
+  const x = parseFloat(getComputedStyle(m).getPropertyValue('--x')) || 0;
+  const w = track?.offsetWidth || 0;
+  if (!replay || still() || !w || x < 0.02) return;
+  m.style.setProperty('--gx', `${Math.round(x * w)}px`);
+  m.classList.add('glide');
+  mio ||= new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    mio.unobserve(e.target);
+    requestAnimationFrame(() => e.target.classList.add('go'));
+  }), { threshold: 0.35 });
+  mio.observe(m);
+}
+
+/* ---- one passive scroll listener: top progress bar (when CSS scroll timelines are missing) + hero parallax */
+let bar, hero, sraf = 0;
+const desk = matchMedia('(min-width: 981px) and (pointer: fine)');
+function initScroll() {
+  if (bar) return;
+  bar = document.createElement('div');
+  bar.className = 'scroll-prog';
+  bar.setAttribute('aria-hidden', 'true');
+  document.body.append(bar);
+  const onScroll = () => { if (!sraf) sraf = requestAnimationFrame(paintScroll); };
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll, { passive: true });
+  paintScroll();
+}
+function paintScroll() {
+  sraf = 0;
+  const y = scrollY;
+  if (!scrollTimeline) {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max).toFixed(4) : 0})`;
+  }
+  if (!hero?.isConnected) return;
+  const on = desk.matches && !still() && y < hero.offsetHeight + 80;
+  const art = hero.querySelector('.hero-art'), glows = hero.querySelectorAll('.glow');
+  if (art) art.style.translate = on ? `0 ${(y * 0.18).toFixed(1)}px` : '';
+  glows.forEach((g, i) => { g.style.translate = on ? `0 ${(y * (i ? -0.12 : 0.3)).toFixed(1)}px` : ''; });
 }
 
 let cio;

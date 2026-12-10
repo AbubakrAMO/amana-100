@@ -9,3 +9,7 @@ Thumbs.db
 supabase/seed.sql
 supabase/setup.sql
 supabase/push-setup.sql
+
+# one-off data fixes and the combined update file (contain task titles)
+supabase/fix-moaz.sql
+supabase/update.sql

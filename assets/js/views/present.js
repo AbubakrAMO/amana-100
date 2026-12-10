@@ -9,6 +9,7 @@ import { burnupData, burnupSVG, statusBar, statusLegend, hideTip } from '../viz.
 import { qrSVG } from '../qr.js';
 import { siteURL } from '../wa.js';
 import { tickCountdown } from '../fx.js';
+import { track } from '../actions.js';
 
 let cur = 0;
 let auto = false;
@@ -134,6 +135,7 @@ const clock = () => new Date().toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'nu
 export const present = {
   title: 'وضع العرض',
   private: true,
+  supervisor: true,
   bare: true,
   render() {
     cur = Math.min(cur, SLIDES.length - 1);
@@ -157,6 +159,7 @@ export const present = {
     </div>`;
   },
   mount(root) {
+    track('present');
     const el = root.querySelector('[data-pres]');
     const go = (i) => {
       const n = SLIDES.length;

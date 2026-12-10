@@ -9,7 +9,11 @@ function apply(d) {
   const prevVer = S.version;
   const prevTop = S.activity[0]?.at || '';
   S.version = d.version;
-  S.tasks = d.tasks || [];
+  // public visitors get no task details; members get their own; supervisors everything
+  S.tasks = d.scope === 'full' ? d.tasks || [] : [];
+  S.pub = d.pub || d.tasks || [];
+  S.projects = d.projects || [];
+  S.suggestNew = d.suggestNew || 0;
   S.team = d.team || [];
   S.approvals = d.approvals || [];
   if (d.lists) S.lists = d.lists;
@@ -21,14 +25,15 @@ function apply(d) {
     if (d.me) { S.me = d.me; setSession(S.token, d.me); }
     const before = S.unread;
     S.unread = d.unread ?? 0;
-    S.announcements = d.announcements || [];
     S.pushOn = !!d.pushOn;
     S.pushKey = d.pushKey || '';
     if (S.unread !== before) document.dispatchEvent(new CustomEvent('a100:unread', { detail: { before, now: S.unread } }));
   } else {
     S.activity = [];
+    S.unread = 0;
     S.lastActivity = d.lastActivity || '';
   }
+  S.announcements = d.announcements || [];
   S.loaded = true;
   S.syncedAt = Date.now();
   setSync(MODE === 'demo' ? 'demo' : 'ok');
@@ -81,9 +86,28 @@ export async function login(name, password) {
   if (r.user.mustChange) await changePassword({ forced: true, old: password });
 }
 
+/** any API call with the session; shows the server's message on failure and returns null */
+export async function act(action, body = {}, { quiet = false, reload = true } = {}) {
+  try {
+    const r = await api.call(action, { token: S.token, ...body });
+    if (reload) refreshSoon();
+    return r;
+  } catch (e) {
+    if (e.code === 'auth') { logout(true); return null; }
+    if (!quiet) toast(e.message || 'تعذّر الاتصال، حاول مرة أخرى', 'err');
+    return null;
+  }
+}
+/** quiet usage events for the supervisors' activity log (exports, presentation…) */
+export function track(kind, detail = '', ref = '') {
+  if (!S.token) return;
+  api.call(kind === 'open' ? 'track' : 'track', { token: S.token, kind, detail, ref }).catch(() => {});
+}
+
 export function logout(expired = false) {
   const name = S.me?.name || '';
   const token = S.token;
+  if (token && !expired) api.call('logout', { token }).catch(() => {});
   setSession('', null);
   document.dispatchEvent(new CustomEvent('a100:logout', { detail: { name, token, expired } }));
   S.scope = 'none';
@@ -139,7 +163,7 @@ export async function saveTask(id, patch, { force = false, quiet = false } = {})
       Object.assign(t, r.task);
       hooks.rerender({ soft: true });
       setSync(MODE === 'demo' ? 'demo' : 'ok');
-      const LBL = { status: 'الحالة', title: 'المهمة', due: 'موعد التسليم', publish: 'موعد النشر', notes: 'الملاحظات', assignee: 'المسؤول', priority: 'الأولوية', phase: 'المرحلة', needs: 'يحتاج إلى', link: 'رابط التسليم', flag: 'التعثّر', supNote: 'ملاحظات المشرف', with: 'المشاركون' };
+      const LBL = { status: 'الحالة', title: 'المهمة', due: 'موعد التسليم', publish: 'موعد النشر', notes: 'الملاحظات', assignee: 'المسؤول', priority: 'الأولوية', phase: 'المرحلة', needs: 'يحتاج إلى', link: 'رابط التسليم', flag: 'التعثّر', supNote: 'ملاحظات المشرف', with: 'المشاركون', project: 'المشروع', parent: 'المهمة الرئيسية' };
       const rows = r.fields.map((k) => `<tr><th>${LBL[k] || k}</th><td>${esc(r.task[k] || '—')}</td><td>${esc(clean[k] || '—')}</td></tr>`).join('');
       const pick = await modal({
         title: 'تعديل متزامن',

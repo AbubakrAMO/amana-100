@@ -135,6 +135,82 @@ create table if not exists push_subs (
 create table if not exists push_reqs (id bigint primary key, at timestamptz not null default now());
 create table if not exists meta (k text primary key, v text not null);
 create table if not exists login_fails (name text not null, at timestamptz not null default now());
+
+-- ---------- الإصدار 3: مشاريع ومهام فرعية، خريطة ذهنية، اقتراحات، مكتبة، شريط أخبار، سجل كامل
+alter table members add column if not exists last_seen timestamptz;
+alter table activity add column if not exists src text not null default '';
+alter table activity alter column src set default coalesce(current_setting('a100.src', true), '');
+
+create table if not exists projects (
+  id         text primary key,
+  name       text not null,
+  descr      text not null default '',
+  color      text not null default '',
+  owner      text not null default '',
+  status     text not null default 'نشط',
+  sort       int not null default 0,
+  created_by text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table tasks add column if not exists project text references projects(id) on update cascade on delete set null;
+alter table tasks add column if not exists parent  text references tasks(id) on update cascade on delete set null;
+
+create table if not exists ideas (
+  id         text primary key,
+  title      text not null,
+  body       text not null default '',
+  color      text not null default '',
+  x          real not null default 0,
+  y          real not null default 0,
+  by         text not null,
+  project    text references projects(id) on update cascade on delete set null,
+  task       text,
+  deleted    boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists links (
+  id    bigserial primary key,
+  a     text not null,
+  b     text not null,
+  label text not null default '',
+  by    text not null,
+  at    timestamptz not null default now()
+);
+create table if not exists mind_pos (ref text primary key, x real not null, y real not null, by text not null default '', at timestamptz not null default now());
+
+create table if not exists suggestions (
+  id       bigserial primary key,
+  at       timestamptz not null default now(),
+  by       text not null references members(name) on update cascade on delete cascade,
+  anon     boolean not null default false,
+  kind     text not null default '',
+  text     text not null,
+  status   text not null default 'جديد',
+  reply    text not null default '',
+  reply_by text not null default '',
+  reply_at timestamptz,
+  task     text,
+  cid      text
+);
+create table if not exists resources (
+  id         bigserial primary key,
+  title      text not null,
+  url        text not null default '',
+  category   text not null default 'أخرى',
+  body       text not null default '',
+  pinned     boolean not null default false,
+  by         text not null default '',
+  deleted    boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table announcements add column if not exists level     text not null default 'info';
+alter table announcements add column if not exists starts_at timestamptz not null default now();
+alter table announcements add column if not exists ends_at   timestamptz;
+alter table announcements add column if not exists public    boolean not null default false;
+alter table announcements add column if not exists link      text not null default '';
 insert into meta (k, v) values ('ver', '1') on conflict (k) do nothing;
 
 create index if not exists messages_task_idx on messages (task_id, at);
@@ -145,6 +221,10 @@ create index if not exists notifications_to_idx on notifications (to_name, at de
 create index if not exists notifications_push_idx on notifications (id) where not pushed;
 create index if not exists notes_owner_idx on notes (owner, updated_at desc);
 create index if not exists notes_remind_idx on notes (remind_at) where not reminded and not deleted;
+create index if not exists tasks_parent_idx on tasks (parent);
+create index if not exists activity_by_idx on activity (by, at desc);
+create unique index if not exists links_pair_idx on links (least(a, b), greatest(a, b));
+create unique index if not exists suggestions_cid_idx on suggestions (cid) where cid is not null;
 
 -- tasks finished before this version: when they were last marked done (from the log), else their due date
 update tasks t set done_at = coalesce(
@@ -166,6 +246,12 @@ alter table push_subs     enable row level security;
 alter table push_reqs     enable row level security;
 alter table meta          enable row level security;
 alter table login_fails   enable row level security;
+alter table projects      enable row level security;
+alter table ideas         enable row level security;
+alter table links         enable row level security;
+alter table mind_pos      enable row level security;
+alter table suggestions   enable row level security;
+alter table resources     enable row level security;
 
 -- ------------------------------------------------------------------ helpers
 
@@ -199,7 +285,44 @@ create or replace function a100_task(t tasks) returns jsonb language sql stable 
     'id', t.id, 'phase', t.phase, 'assignee', t.assignee, 'role', t.role, 'title', t.title, 'priority', t.priority,
     'due', a100_d(t.due), 'publish', a100_d(t.publish), 'needs', t.needs, 'status', t.status, 'notes', t.notes,
     'supNote', t.sup_note, 'with', array_to_string(t.co, '، '),
-    'checklist', t.checklist, 'link', t.link, 'flag', t.flag, 'doneAt', a100_ts(t.done_at))
+    'checklist', t.checklist, 'link', t.link, 'flag', t.flag, 'doneAt', a100_ts(t.done_at),
+    'project', coalesce(t.project, ''), 'parent', coalesce(t.parent, ''),
+    'parentTitle', coalesce((select p.title from tasks p where p.id = t.parent), ''),
+    'subs', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title, 'assignee', c.assignee, 'status', c.status, 'due', a100_d(c.due)) order by c.sort, c.id), '[]')
+               from tasks c where c.parent = t.id))
+$$;
+-- every task without names or titles: totals and progress for everyone
+create or replace function a100_pub() returns jsonb language sql stable as $$
+  select coalesce(jsonb_agg(jsonb_build_object('phase', x.phase, 'status', x.status, 'priority', x.priority, 'due', a100_d(x.due),
+           'publish', a100_d(x.publish), 'doneAt', a100_ts(x.done_at), 'project', coalesce(x.project, '')) order by x.sort, x.id), '[]') from tasks x
+$$;
+-- news bar items that are live now
+create or replace function a100_ann(p_public boolean) returns jsonb language sql stable as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'at', z.at, 'by', z.by, 'text', z.text, 'level', z.level,
+           'startsAt', a100_ts(z.starts_at), 'endsAt', a100_ts(z.ends_at), 'public', z.public, 'link', z.link)
+           order by case z.level when 'urgent' then 0 when 'important' then 1 else 2 end, z.at desc), '[]')
+    from (select * from announcements where active and starts_at <= now() and (ends_at is null or ends_at > now())
+            and (not p_public or public) order by at desc limit 10) z
+$$;
+create or replace function a100_ann_row(z announcements) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', z.id, 'at', z.at, 'by', z.by, 'text', z.text, 'level', z.level, 'active', z.active,
+    'startsAt', a100_ts(z.starts_at), 'endsAt', a100_ts(z.ends_at), 'public', z.public, 'link', z.link)
+$$;
+create or replace function a100_sug(s suggestions, p_sup boolean, p_me text) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', s.id, 'at', s.at, 'by', case when s.anon and s.by <> p_me then '' else s.by end, 'anon', s.anon,
+    'kind', s.kind, 'text', s.text, 'status', s.status, 'reply', s.reply, 'replyBy', s.reply_by, 'replyAt', a100_ts(s.reply_at),
+    'task', coalesce(s.task, ''), 'mine', s.by = p_me)
+$$;
+create or replace function a100_res(r resources) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', r.id, 'title', r.title, 'url', r.url, 'category', r.category, 'body', r.body, 'pinned', r.pinned,
+    'by', r.by, 'at', a100_ts(r.created_at), 'updatedAt', a100_ts(r.updated_at))
+$$;
+create or replace function a100_idea(i ideas) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', i.id, 'title', i.title, 'body', i.body, 'color', i.color, 'x', i.x, 'y', i.y, 'by', i.by,
+    'project', coalesce(i.project, ''), 'task', coalesce(i.task, ''), 'at', a100_ts(i.created_at), 'updatedAt', a100_ts(i.updated_at))
+$$;
+create or replace function a100_proj(p projects) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', p.id, 'name', p.name, 'descr', p.descr, 'color', p.color, 'owner', p.owner, 'status', p.status, 'sort', p.sort)
 $$;
 
 create or replace function a100_note(n notes) returns jsonb language sql stable as $$
@@ -321,7 +444,7 @@ create or replace function a100_label(k text) returns text language sql immutabl
   select case k when 'phase' then 'المرحلة' when 'assignee' then 'المسؤول' when 'title' then 'المهمة' when 'priority' then 'الأولوية'
     when 'due' then 'موعد التسليم' when 'publish' then 'موعد النشر' when 'needs' then 'يحتاج إلى' when 'status' then 'الحالة'
     when 'notes' then 'الملاحظات' when 'supNote' then 'ملاحظات المشرف' when 'with' then 'المشاركون' when 'before' then 'مطلوب قبل'
-    when 'owner' then 'المسؤول' when 'checklist' then 'قائمة التحقق' when 'link' then 'رابط التسليم' when 'flag' then 'التعثّر' else k end
+    when 'owner' then 'المسؤول' when 'checklist' then 'قائمة التحقق' when 'link' then 'رابط التسليم' when 'flag' then 'التعثّر' when 'project' then 'المشروع' when 'parent' then 'المهمة الرئيسية' else k end
 $$;
 
 create or replace function a100_messages(p_id text) returns jsonb language sql stable as $$
@@ -357,6 +480,8 @@ create or replace function a100_push_title(p_kind text, p_by text) returns text 
     when 'due'      then 'تذكير بالتسليم'
     when 'digest'   then 'ملخص اليوم'
     when 'remind'   then 'تذكيرك'
+    when 'suggest'  then 'صندوق الاقتراحات'
+    when 'library'  then 'جديد في المكتبة'
     else 'غرفة عمليات المئوية' end
 $$;
 
@@ -413,7 +538,7 @@ begin
              'tag', coalesce(q.task_id, q.kind || q.id::text),
              'badge', (select count(*) from notifications u where u.to_name = q.to_name and not u.read),
              'url', case when s.ua like 'app%' then 'app.html' else '' end
-                    || case when q.task_id is not null then '#/t/' || q.task_id when q.kind = 'remind' then '#/notes' else '#/me' end))), '[]'::jsonb)
+                    || case when q.task_id is not null then '#/t/' || q.task_id when q.kind = 'remind' then '#/notes' when q.kind = 'suggest' then '#/suggest' when q.kind = 'library' then '#/library' when q.kind = 'announce' then '#/' else '#/me' end))), '[]'::jsonb)
     into items
     from q join push_subs s on s.name = q.to_name;
   update notifications set pushed = true where not pushed and at <= now() - interval '3 hours';
@@ -512,7 +637,17 @@ declare
   n int;
   err_code text;
   err_msg text;
+  vis text[];
+  ide ideas;
+  sg suggestions;
+  rs resources;
+  pj projects;
+  an announcements;
+  jx jsonb;
+  depth int;
 begin
+  -- where the request came from (web / app / offline replay): stamped on every activity row of this call
+  perform set_config('a100.src', left(coalesce(b->>'src', ''), 10), true);
   -- ---------- public routes
   if action = 'ping' then
     return jsonb_build_object('ok', true, 'version', a100_ver());
@@ -521,9 +656,10 @@ begin
   if action = 'public' then
     return jsonb_build_object('ok', true, 'version', a100_ver(), 'scope', 'public',
       'team', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'title', title) order by sort, name), '[]') from members where active and role <> 'client'),
-      'tasks', (select coalesce(jsonb_agg(jsonb_build_object('assignee', x.assignee, 'role', x.role, 'phase', x.phase, 'status', x.status, 'priority', x.priority,
-                 'due', a100_d(x.due), 'publish', a100_d(x.publish), 'doneAt', a100_ts(x.done_at)) order by x.sort, x.id), '[]') from tasks x),
+      -- no names or titles in public: who does what is for supervisors only
+      'tasks', a100_pub(), 'pub', a100_pub(),
       'approvals', (select coalesce(jsonb_agg(jsonb_build_object('status', status, 'before', a100_d(before)) order by sort, id), '[]') from approvals),
+      'announcements', a100_ann(true),
       'lists', a100_lists(),
       'lastActivity', coalesce((select a100_ts(max(at)) from activity), ''));
   end if;
@@ -536,6 +672,7 @@ begin
     select * into m from members where name = trim(coalesce(b->>'name', '')) and active;
     if m.name is null or m.pw_hash = '' or extensions.crypt(coalesce(b->>'password', ''), m.pw_hash) <> m.pw_hash then
       insert into login_fails (name) values (coalesce(b->>'name', ''));
+      if m.name is not null then perform a100_log(m.name, 'دخول مرفوض', '', case when b->>'src' = 'app' then 'التطبيق' else 'الموقع' end, '', ''); end if;
       delete from login_fails where at < now() - interval '1 day';
       return jsonb_build_object('ok', false, 'error', 'bad_login', 'message', 'الاسم أو كلمة المرور غير صحيحة');
     end if;
@@ -543,7 +680,8 @@ begin
     delete from sessions where expires < now();
     tok := encode(extensions.gen_random_bytes(24), 'hex');
     insert into sessions (token, name, expires) values (tok, m.name, now() + interval '60 days');
-    update members set last_login = now() where name = m.name;
+    update members set last_login = now(), last_seen = now() where name = m.name;
+    perform a100_log(m.name, 'دخول', '', case when b->>'src' = 'app' then 'التطبيق' else 'الموقع' end, '', '');
     return jsonb_build_object('ok', true, 'token', tok, 'user', a100_user(m));
   end if;
 
@@ -551,26 +689,34 @@ begin
   begin
     me := a100_auth(b->>'token', false);
     sup := me.role = 'supervisor';
+    if me.last_seen is null or me.last_seen < now() - interval '2 minutes' then
+      update members set last_seen = now() where name = me.name;
+    end if;
+    -- members see their own work only (tasks they own or share); supervisors see everything
+    vis := case when sup then '{}'::text[] else array(select id from tasks where assignee = me.name or me.name = any(co)) end;
 
     case action
 
     when 'data' then
       return jsonb_build_object('ok', true, 'version', a100_ver(), 'scope', 'full', 'me', a100_user(me),
-        'tasks', (select coalesce(jsonb_agg(a100_task(x) order by x.sort, x.id), '[]') from tasks x),
+        'tasks', (select coalesce(jsonb_agg(a100_task(x) order by x.sort, x.id), '[]') from tasks x where sup or x.id = any(vis)),
+        'pub', a100_pub(),
+        'projects', (select coalesce(jsonb_agg(a100_proj(p) order by p.sort, p.id), '[]') from projects p),
+        'suggestNew', case when sup then (select count(*) from suggestions where status = 'جديد') else 0 end,
         'approvals', (select coalesce(jsonb_agg(jsonb_build_object('row', id, 'item', item, 'before', a100_d(before), 'blocks', blocks,
                        'owner', owner, 'status', status, 'notes', notes) order by sort, id), '[]') from approvals),
-        'team', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'title', title, 'role', role) order by sort, name), '[]')
-                   from members where active and role <> 'client'),
+        'team', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'title', title, 'role', role, 'seen', case when sup then a100_ts(last_seen) else '' end)
+                   order by sort, name), '[]') from members where active and role <> 'client'),
         'lists', a100_lists(),
         'activity', (select coalesce(jsonb_agg(jsonb_build_object('at', z.at, 'by', z.by, 'action', z.action, 'id', z.ref, 'field', z.field,
                        'from', z.from_v, 'to', z.to_v) order by z.at desc, z.id desc), '[]')
-                       from (select * from activity order by at desc, id desc limit 80) z),
+                       from (select * from activity ac0 where ac0.action not in ('دخول', 'خروج', 'دخول مرفوض', 'فتح', 'تصدير', 'عرض')
+                               and (sup or by = me.name or ref = any(vis)) order by at desc, id desc limit 80) z),
         'threads', (select coalesce(jsonb_object_agg(task_id, jsonb_build_object('n', c, 'last', last, 'by', lb)), '{}')
                       from (select task_id, count(*) c, max(at) last,
-                                   (array_agg(by order by at desc, id desc))[1] lb from messages group by task_id) q),
+                                   (array_agg(by order by at desc, id desc))[1] lb from messages where sup or task_id = any(vis) group by task_id) q),
         'unread', (select count(*) from notifications where to_name = me.name and not read),
-        'announcements', (select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'at', z.at, 'by', z.by, 'text', z.text) order by z.at desc), '[]')
-                            from (select * from announcements where active order by at desc limit 5) z),
+        'announcements', a100_ann(false),
         'pushOn', a100_push_on(),
         'pushKey', case when a100_push_on() then coalesce((select mt.v::jsonb->>'publicKey' from meta mt where mt.k = 'push_vapid'), '') else '' end);
 
@@ -579,6 +725,7 @@ begin
       if length(coalesce(b->>'password', '')) < 6 then perform a100_fail('weak', 'يجب ألا تقل كلمة المرور عن 6 أحرف'); end if;
       update members set pw_hash = a100_hash(b->>'password'), must_change = false where name = me.name returning * into me;
       delete from sessions where name = me.name and token <> b->>'token';
+      perform a100_log(me.name, 'كلمة مرور', me.name, 'تغيير', '', '');
       return jsonb_build_object('ok', true, 'token', b->>'token', 'user', a100_user(me));
 
     when 'updateTask' then
@@ -590,7 +737,7 @@ begin
       end if;
       o := t;
       allowed := array['phase', 'title', 'priority', 'due', 'publish', 'needs', 'status', 'notes', 'checklist', 'link', 'flag'];
-      if sup then allowed := allowed || array['assignee', 'with', 'supNote']; end if;
+      if sup then allowed := allowed || array['assignee', 'with', 'supNote', 'project', 'parent']; end if;
       patch := coalesce(b->'patch', '{}'::jsonb);
       base := coalesce(b->'base', '{}'::jsonb);
       -- normalise + validate
@@ -600,6 +747,23 @@ begin
           patch := jsonb_set(patch, '{with}', to_jsonb(array_to_string(a100_names(patch->'with'), '، ')));
         elsif k = 'checklist' then
           patch := jsonb_set(patch, '{checklist}', a100_checklist(patch->'checklist'));
+        elsif k = 'project' then
+          v := trim(coalesce(patch->>k, ''));
+          if v <> '' and not exists (select 1 from projects where id = v) then perform a100_fail('bad_value', 'مشروع غير معروف'); end if;
+        elsif k = 'parent' then
+          v := trim(coalesce(patch->>k, ''));
+          if v <> '' then
+            if v = t.id then perform a100_fail('bad_value', 'لا يمكن أن تكون المهمة فرعية من نفسها'); end if;
+            -- no loops, at most 3 levels
+            depth := 0; tmp := v;
+            while tmp is not null loop
+              if tmp = t.id then perform a100_fail('bad_value', 'هذا الربط يصنع حلقة بين المهام'); end if;
+              depth := depth + 1;
+              if depth > 2 then perform a100_fail('bad_value', 'المهام الفرعية حتى 3 مستويات فقط'); end if;
+              select parent into tmp from tasks where id = tmp;
+            end loop;
+            if not exists (select 1 from tasks where id = v) then perform a100_fail('bad_value', 'المهمة الرئيسية غير موجودة'); end if;
+          end if;
         else
           v := trim(coalesce(patch->>k, ''));
           if k in ('due', 'publish') then perform a100_date(v); end if;
@@ -641,6 +805,9 @@ begin
           when 'checklist' then update tasks set checklist = patch->'checklist' where id = t.id;
           when 'with'      then update tasks set co = case when v = '' then '{}' else string_to_array(v, '، ') end where id = t.id;
           when 'assignee'  then update tasks set assignee = v, role = coalesce((select title from members where name = v), role) where id = t.id;
+          when 'project'   then update tasks set project = nullif(v, '') where id = t.id;
+          when 'parent'    then update tasks set parent = nullif(v, ''),
+                                 project = coalesce(project, (select p.project from tasks p where p.id = nullif(v, ''))) where id = t.id;
         end case;
         if k = 'checklist' then
           perform a100_log(me.name, 'تعديل', t.id, a100_label(k), a100_ck(o.checklist), a100_ck(patch->'checklist'));
@@ -698,19 +865,30 @@ begin
       perform a100_check('status', coalesce(nullif(patch->>'status', ''), 'لم تبدأ'));
       v := case when sup then coalesce(nullif(patch->>'assignee', ''), me.name) else me.name end;
       perform a100_check('assignee', v);
+      tmp := nullif(trim(coalesce(patch->>'parent', '')), '');
+      if tmp is not null then
+        select * into o from tasks where id = tmp;
+        if o.id is null then perform a100_fail('bad_value', 'المهمة الرئيسية غير موجودة'); end if;
+        if not sup and not o.id = any(vis) then perform a100_fail('forbidden', 'تضيف مهاماً فرعية لمهامك فقط'); end if;
+        depth := 1; cur := o.parent;
+        while cur is not null loop depth := depth + 1; select parent into cur from tasks where id = cur; end loop;
+        if depth > 2 then perform a100_fail('bad_value', 'المهام الفرعية حتى 3 مستويات فقط'); end if;
+      end if;
+      cur := coalesce(nullif(trim(coalesce(patch->>'project', '')), ''), o.project);
+      if cur is not null and not exists (select 1 from projects where id = cur) then cur := null; end if;
       letter := coalesce(jsonb_build_object('تجهيز', 'A', '1. التشويق', 'B', '2. الإعلان', 'C', '3. الحكاية', 'D',
                   '4. يوم الحفل', 'E', '5. الإرث', 'F', 'أفكار مقترحة', 'G')->>(patch->>'phase'), 'N');
       select coalesce(max((substring(id from '^[A-Z]+(\d+)$'))::int), 0) + 1 into n from tasks where id ~ ('^' || letter || '\d+$');
-      insert into tasks (id, phase, assignee, role, title, priority, due, publish, needs, status, notes, sup_note, co, sort, cid, checklist)
+      insert into tasks (id, phase, assignee, role, title, priority, due, publish, needs, status, notes, sup_note, co, sort, cid, checklist, project, parent)
       values (letter || n, patch->>'phase', v, coalesce((select title from members where name = v), ''), left(trim(patch->>'title'), 3000),
               coalesce(nullif(patch->>'priority', ''), '2 - مهمة'), a100_date(patch->>'due'), a100_date(patch->>'publish'),
               left(coalesce(patch->>'needs', ''), 3000), coalesce(nullif(patch->>'status', ''), 'لم تبدأ'), left(coalesce(patch->>'notes', ''), 3000),
               case when sup then left(coalesce(patch->>'supNote', ''), 3000) else '' end,
               case when sup then array_remove(a100_names(patch->'with'), v) else '{}' end,
               (select coalesce(max(sort), 0) + 1 from tasks), nullif(patch->>'cid', ''),
-              case when patch ? 'checklist' then a100_checklist(patch->'checklist') else '[]'::jsonb end)
+              case when patch ? 'checklist' then a100_checklist(patch->'checklist') else '[]'::jsonb end, cur, tmp)
       returning * into t;
-      perform a100_log(me.name, 'إضافة', t.id, 'المهمة', '', t.title);
+      perform a100_log(me.name, 'إضافة', t.id, case when t.parent is not null then 'مهمة فرعية من ' || t.parent else 'المهمة' end, '', t.title);
       perform a100_notify(array[t.assignee] || t.co, 'assign', t.id, me.name, me.name || ' أضاف لك مهمة جديدة ' || t.id || ': ' || left(t.title, 90));
       perform a100_push_flush();
       return jsonb_build_object('ok', true, 'task', a100_task(t), 'version', a100_bump());
@@ -790,6 +968,7 @@ begin
       return jsonb_build_object('ok', true, 'temp', coalesce(tmp, ''), 'version', a100_bump());
 
     when 'thread' then
+      if not sup and not coalesce(b->>'id', '') = any(vis) then perform a100_fail('forbidden', 'المحادثة لأصحاب المهمة والمشرفين'); end if;
       return jsonb_build_object('ok', true, 'id', b->>'id', 'messages', a100_messages(b->>'id'), 'version', a100_ver());
 
     when 'postMessage' then
@@ -835,15 +1014,23 @@ begin
       if not sup then perform a100_fail('forbidden', 'التعميمات للمشرفين فقط'); end if;
       v := left(trim(coalesce(b->>'text', '')), 1000);
       if v = '' then perform a100_fail('bad_value', 'اكتب نص التعميم أولًا'); end if;
-      insert into announcements (by, text) values (me.name, v) returning id into n;
-      perform a100_log(me.name, 'تعميم', '', 'تعميم', '', left(v, 160));
-      perform a100_notify(array(select name from members where active and role <> 'client'), 'announce', null, me.name, me.name || ': ' || left(v, 160));
+      k := case when b->>'level' in ('urgent', 'important', 'info') then b->>'level' else 'info' end;
+      if coalesce(b->>'link', '') <> '' and b->>'link' !~* '^https?://' then perform a100_fail('bad_value', 'الرابط يجب أن يبدأ بـ https://'); end if;
+      insert into announcements (by, text, level, starts_at, ends_at, public, link)
+      values (me.name, v, k, coalesce(nullif(b->>'startsAt', '')::timestamptz, now()), nullif(b->>'endsAt', '')::timestamptz,
+              coalesce((b->>'public')::boolean, false), coalesce(b->>'link', '')) returning id into n;
+      perform a100_log(me.name, 'تعميم', n::text, case k when 'urgent' then 'عاجل' when 'important' then 'مهم' else 'عام' end, '', left(v, 160));
+      if coalesce((b->>'notify')::boolean, true) then
+        perform a100_notify(array(select name from members where active and role <> 'client'), 'announce', null, me.name,
+          case when k = 'urgent' then '🔴 ' else '' end || me.name || ': ' || left(v, 160));
+      end if;
       perform a100_push_flush();
       return jsonb_build_object('ok', true, 'id', n, 'version', a100_bump());
 
     when 'deleteAnnouncement' then
       if not sup then perform a100_fail('forbidden', 'التعميمات للمشرفين فقط'); end if;
-      update announcements set active = false where id = (b->>'id')::int;
+      update announcements set active = false where id = (b->>'id')::int returning * into an;
+      if an.id is not null then perform a100_log(me.name, 'تعميم', an.id::text, 'إيقاف', left(an.text, 160), ''); end if;
       return jsonb_build_object('ok', true, 'version', a100_bump());
 
     when 'setPhone' then
@@ -851,6 +1038,7 @@ begin
       if v <> me.name and not sup then perform a100_fail('forbidden', 'تعدّل رقمك فقط'); end if;
       update members set phone = a100_phone(b->>'phone') where name = v returning * into m;
       if m.name is null then perform a100_fail('not_found', 'العضو غير موجود'); end if;
+      perform a100_log(me.name, 'جوال', m.name, 'رقم الجوال', '', '');
       return jsonb_build_object('ok', true, 'name', m.name, 'phone', m.phone);
 
     when 'logReminder' then
@@ -866,6 +1054,7 @@ begin
       values (b#>>'{sub,endpoint}', me.name, b#>>'{sub,keys,p256dh}', b#>>'{sub,keys,auth}', left(coalesce(b->>'ua', ''), 200))
       on conflict (endpoint) do update set name = excluded.name, p256dh = excluded.p256dh, auth = excluded.auth, ua = excluded.ua, at = now();
       delete from push_subs where name = me.name and endpoint not in (select endpoint from push_subs where name = me.name order by at desc limit 6);
+      perform a100_log(me.name, 'إشعارات', '', 'تفعيل على جهاز', '', left(coalesce(b->>'ua', ''), 60));
       return jsonb_build_object('ok', true, 'pushOn', a100_push_on(), 'devices', (select count(*) from push_subs where name = me.name));
 
     when 'unsubscribePush' then
@@ -914,6 +1103,7 @@ begin
       return jsonb_build_object('ok', true);
 
     when 'report' then
+      if not sup then perform a100_fail('forbidden', 'التقارير للمشرفين فقط'); end if;
       return jsonb_build_object('ok', true,
         'days', (select coalesce(jsonb_agg(jsonb_build_object('d', d, 'n', c) order by d), '[]')
                    from (select to_char((at at time zone 'Asia/Riyadh')::date, 'YYYY-MM-DD') d, count(*) c
@@ -925,6 +1115,273 @@ begin
                               group by 1) q),
         'messages', (select count(*) from messages),
         'reminders', (select count(*) from activity ac where ac.action = 'تذكير' and ac.at > now() - interval '7 days'));
+
+
+    -- ---------- v3: sign out, page/app opens, exports
+    when 'logout' then
+      delete from sessions where token = b->>'token';
+      perform a100_log(me.name, 'خروج', '', case when b->>'src' = 'app' then 'التطبيق' else 'الموقع' end, '', '');
+      return jsonb_build_object('ok', true);
+
+    when 'track' then
+      k := coalesce(b->>'kind', '');
+      if k = 'open' then
+        v := case when b->>'src' = 'app' then 'التطبيق' else 'الموقع' end;
+        if not exists (select 1 from activity ac0 where ac0.by = me.name and ac0.action = 'فتح' and ac0.field = v and ac0.at > now() - interval '30 minutes') then
+          perform a100_log(me.name, 'فتح', '', v, '', '');
+        end if;
+      elsif k in ('export', 'print', 'present') then
+        perform a100_log(me.name, case k when 'present' then 'عرض' else 'تصدير' end, left(coalesce(b->>'ref', ''), 60), left(coalesce(b->>'detail', ''), 60), '', '');
+      end if;
+      return jsonb_build_object('ok', true);
+
+    -- ---------- v3: activity log (supervisors)
+    when 'log' then
+      if not sup then perform a100_fail('forbidden', 'السجل للمشرفين فقط'); end if;
+      n := least(greatest(coalesce((b->>'limit')::int, 100), 1), 300);
+      select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'at', z.at, 'by', z.by, 'action', z.action, 'ref', z.ref, 'field', z.field,
+               'from', z.from_v, 'to', z.to_v, 'src', z.src) order by z.id desc), '[]')
+        into res
+        from (select * from activity ac
+               where (coalesce(b->>'by', '') = '' or ac.by = b->>'by')
+                 and (coalesce(b->>'action', '') = '' or ac.action = b->>'action')
+                 and (coalesce(b->>'ref', '') = '' or ac.ref = b->>'ref')
+                 and (coalesce(b->>'q', '') = '' or concat_ws(' ', ac.by, ac.action, ac.ref, ac.field, ac.from_v, ac.to_v) ilike '%' || (b->>'q') || '%')
+                 and (coalesce(b->>'from', '') = '' or (ac.at at time zone 'Asia/Riyadh')::date >= a100_date(b->>'from'))
+                 and (coalesce(b->>'to', '') = '' or (ac.at at time zone 'Asia/Riyadh')::date <= a100_date(b->>'to'))
+                 and (coalesce((b->>'before')::bigint, 0) = 0 or ac.id < (b->>'before')::bigint)
+                 and (not coalesce((b->>'hideOpen')::boolean, false) or ac.action <> 'فتح')
+               order by ac.id desc limit n + 1) z;
+      return jsonb_build_object('ok', true, 'more', jsonb_array_length(res) > n,
+        'items', case when jsonb_array_length(res) > n then res - n else res end);
+
+    when 'logStats' then
+      if not sup then perform a100_fail('forbidden', 'السجل للمشرفين فقط'); end if;
+      n := least(greatest(coalesce((b->>'days')::int, 30), 1), 120);
+      return jsonb_build_object('ok', true,
+        'perDay', (select coalesce(jsonb_agg(jsonb_build_object('d', d, 'n', c) order by d), '[]')
+                     from (select to_char((at at time zone 'Asia/Riyadh')::date, 'YYYY-MM-DD') d, count(*) c from activity ac0
+                            where at > now() - make_interval(days => n) and ac0.action <> 'فتح' group by 1) q),
+        'perPerson', (select coalesce(jsonb_agg(jsonb_build_object('by', by, 'n', c) order by c desc), '[]')
+                        from (select by, count(*) c from activity ac0 where ac0.at > now() - make_interval(days => n) and ac0.action <> 'فتح' group by by) q),
+        'perAction', (select coalesce(jsonb_agg(jsonb_build_object('action', q.act, 'n', q.c) order by c desc), '[]')
+                        from (select ac0.action act, count(*) c from activity ac0 where ac0.at > now() - make_interval(days => n) group by ac0.action) q),
+        'people', (select coalesce(jsonb_agg(jsonb_build_object('name', u.name, 'title', u.title, 'role', u.role, 'seen', a100_ts(u.last_seen),
+                     'lastLogin', a100_ts(u.last_login), 'lastAction', coalesce((select a100_ts(max(x.at)) from activity x where x.by = u.name and x.action not in ('فتح', 'دخول', 'خروج')), ''))
+                     order by u.last_seen desc nulls last), '[]') from members u where u.active));
+
+    -- ---------- v3: projects
+    when 'saveProject' then
+      if not sup then perform a100_fail('forbidden', 'المشاريع يديرها المشرفون'); end if;
+      jx := coalesce(b->'project', '{}'::jsonb);
+      v := left(trim(coalesce(jx->>'name', '')), 120);
+      if v = '' then perform a100_fail('bad_value', 'اكتب اسم المشروع'); end if;
+      if coalesce(jx->>'color', '') !~ '^(#[0-9a-fA-F]{6})?$' then perform a100_fail('bad_value', 'لون غير صالح'); end if;
+      k := coalesce(nullif(jx->>'status', ''), 'نشط');
+      if k not in ('نشط', 'مكتمل', 'مؤرشف') then perform a100_fail('bad_value', 'حالة غير معروفة'); end if;
+      if coalesce(jx->>'owner', '') <> '' then perform a100_check('assignee', jx->>'owner'); end if;
+      select * into pj from projects where id = coalesce(jx->>'id', '');
+      if pj.id is null then
+        select 'P' || (coalesce(max((substring(id from '^P(\d+)$'))::int), 0) + 1) into tmp from projects;
+        insert into projects (id, name, descr, color, owner, status, sort, created_by)
+        values (tmp, v, left(coalesce(jx->>'descr', ''), 2000), coalesce(jx->>'color', ''), coalesce(jx->>'owner', ''), k,
+                (select coalesce(max(sort), 0) + 1 from projects), me.name) returning * into pj;
+        perform a100_log(me.name, 'مشروع', pj.id, 'إنشاء', '', v);
+      else
+        update projects set name = v, descr = left(coalesce(jx->>'descr', descr), 2000), color = coalesce(jx->>'color', color),
+               owner = coalesce(jx->>'owner', owner), status = k, updated_at = now() where id = pj.id returning * into pj;
+        perform a100_log(me.name, 'مشروع', pj.id, 'تعديل', '', v);
+      end if;
+      return jsonb_build_object('ok', true, 'project', a100_proj(pj), 'version', a100_bump());
+
+    when 'deleteProject' then
+      if not sup then perform a100_fail('forbidden', 'المشاريع يديرها المشرفون'); end if;
+      delete from projects where id = b->>'id' returning * into pj;
+      if pj.id is null then perform a100_fail('not_found', 'المشروع غير موجود'); end if;
+      perform a100_log(me.name, 'مشروع', pj.id, 'حذف', pj.name, '');
+      return jsonb_build_object('ok', true, 'version', a100_bump());
+
+    -- ---------- v3: mind map (ideas are shared by the team; task nodes follow the same privacy as tasks)
+    when 'mind' then
+      return jsonb_build_object('ok', true,
+        'ideas', (select coalesce(jsonb_agg(a100_idea(i) order by i.created_at), '[]') from ideas i where not i.deleted),
+        'links', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'a', l.a, 'b', l.b, 'label', l.label, 'by', l.by) order by l.id), '[]')
+                    from links l where sup or ((l.a not like 't:%' or substr(l.a, 3) = any(vis)) and (l.b not like 't:%' or substr(l.b, 3) = any(vis)))),
+        'pos', (select coalesce(jsonb_object_agg(mp.ref, jsonb_build_object('x', mp.x, 'y', mp.y)), '{}') from mind_pos mp
+                 where sup or mp.ref not like 't:%' or substr(mp.ref, 3) = any(vis)));
+
+    when 'saveIdea' then
+      if me.role = 'client' then perform a100_fail('forbidden', 'حساب العميل للاطلاع فقط'); end if;
+      jx := coalesce(b->'idea', '{}'::jsonb);
+      v := coalesce(nullif(trim(jx->>'id'), ''), gen_random_uuid()::text);
+      if length(v) > 64 then perform a100_fail('bad_value', 'معرّف غير صالح'); end if;
+      select * into ide from ideas where id = v;
+      if ide.id is not null and ide."by" <> me.name and not sup then perform a100_fail('forbidden', 'تعدّل أفكارك فقط'); end if;
+      tmp := left(trim(coalesce(jx->>'title', ide.title, '')), 200);
+      if tmp = '' then perform a100_fail('bad_value', 'اكتب الفكرة أولاً'); end if;
+      if coalesce(jx->>'project', '') <> '' and not exists (select 1 from projects where id = jx->>'project') then jx := jx - 'project'; end if;
+      insert into ideas (id, title, body, color, x, y, by, project)
+      values (v, tmp, left(coalesce(jx->>'body', ''), 4000), left(coalesce(jx->>'color', ''), 20),
+              coalesce((jx->>'x')::real, 0), coalesce((jx->>'y')::real, 0), me.name, nullif(jx->>'project', ''))
+      on conflict (id) do update set
+        title = excluded.title,
+        body = case when jx ? 'body' then excluded.body else ideas.body end,
+        color = case when jx ? 'color' then excluded.color else ideas.color end,
+        x = case when jx ? 'x' then excluded.x else ideas.x end,
+        y = case when jx ? 'y' then excluded.y else ideas.y end,
+        project = case when jx ? 'project' then excluded.project else ideas.project end,
+        deleted = false, updated_at = now()
+      returning * into ide;
+      if ide.created_at = ide.updated_at then perform a100_log(me.name, 'فكرة', ide.id, 'إضافة', '', tmp); end if;
+      return jsonb_build_object('ok', true, 'idea', a100_idea(ide), 'version', a100_bump());
+
+    when 'deleteIdea' then
+      select * into ide from ideas where id = b->>'id';
+      if ide.id is null then perform a100_fail('not_found', 'الفكرة غير موجودة'); end if;
+      if ide."by" <> me.name and not sup then perform a100_fail('forbidden', 'تحذف أفكارك فقط'); end if;
+      update ideas set deleted = true, updated_at = now() where id = ide.id;
+      delete from links l where l.a = 'i:' || ide.id or l.b = 'i:' || ide.id;
+      perform a100_log(me.name, 'فكرة', ide.id, 'حذف', ide.title, '');
+      return jsonb_build_object('ok', true, 'version', a100_bump());
+
+    when 'ideaToTask' then
+      if not sup then perform a100_fail('forbidden', 'تحويل الأفكار لمهام للمشرفين'); end if;
+      select * into ide from ideas where id = b->>'id' and not deleted;
+      if ide.id is null then perform a100_fail('not_found', 'الفكرة غير موجودة'); end if;
+      res := api('addTask', jsonb_build_object('token', b->>'token', 'src', b->>'src', 'task', jsonb_build_object(
+        'title', ide.title, 'notes', ide.body, 'phase', coalesce(nullif(b->>'phase', ''), 'أفكار مقترحة'),
+        'assignee', coalesce(b->>'assignee', ''), 'due', coalesce(b->>'due', ''), 'priority', coalesce(nullif(b->>'priority', ''), '3 - مقترحة'),
+        'project', coalesce(ide.project, ''))));
+      if coalesce((res->>'ok')::boolean, false) then
+        update ideas set task = res#>>'{task,id}', updated_at = now() where id = ide.id;
+        if not exists (select 1 from links l where least(l.a, l.b) = least('i:' || ide.id, 't:' || (res#>>'{task,id}'))
+                                                and greatest(l.a, l.b) = greatest('i:' || ide.id, 't:' || (res#>>'{task,id}'))) then
+          insert into links (a, b, label, by) values ('i:' || ide.id, 't:' || (res#>>'{task,id}'), 'صارت مهمة', me.name);
+        end if;
+        perform a100_log(me.name, 'فكرة', ide.id, 'تحويل لمهمة', ide.title, res#>>'{task,id}');
+      end if;
+      return res;
+
+    when 'saveLink' then
+      if me.role = 'client' then perform a100_fail('forbidden', 'حساب العميل للاطلاع فقط'); end if;
+      v := coalesce(b->>'a', ''); tmp := coalesce(b->>'b', '');
+      if v = tmp or v !~ '^(root|[tpi]:.+)$' or tmp !~ '^(root|[tpi]:.+)$' then perform a100_fail('bad_value', 'ربط غير صالح'); end if;
+      foreach k in array array[v, tmp] loop
+        if k like 't:%' and not (sup or substr(k, 3) = any(vis)) then perform a100_fail('forbidden', 'تربط مهامك فقط'); end if;
+        if k like 't:%' and not exists (select 1 from tasks where id = substr(k, 3)) then perform a100_fail('not_found', 'المهمة غير موجودة'); end if;
+        if k like 'p:%' and not exists (select 1 from projects where id = substr(k, 3)) then perform a100_fail('not_found', 'المشروع غير موجود'); end if;
+        if k like 'i:%' and not exists (select 1 from ideas where id = substr(k, 3) and not deleted) then perform a100_fail('not_found', 'الفكرة غير موجودة'); end if;
+      end loop;
+      select l.id into n from links l where least(l.a, l.b) = least(v, tmp) and greatest(l.a, l.b) = greatest(v, tmp);
+      if n is null then
+        insert into links (a, b, label, by) values (v, tmp, left(coalesce(b->>'label', ''), 80), me.name) returning links.id into n;
+      else
+        update links set label = left(coalesce(b->>'label', ''), 80) where links.id = n;
+      end if;
+      perform a100_log(me.name, 'ربط', v, tmp, '', coalesce(b->>'label', ''));
+      return jsonb_build_object('ok', true, 'id', n, 'version', a100_bump());
+
+    when 'deleteLink' then
+      delete from links l where l.id = (b->>'id')::bigint and (sup or l.by = me.name) returning l.a, l.b into v, tmp;
+      if v is null then perform a100_fail('forbidden', 'تحذف روابطك فقط'); end if;
+      return jsonb_build_object('ok', true, 'version', a100_bump());
+
+    when 'savePos' then
+      for jx in select * from jsonb_array_elements(coalesce(b->'pos', '[]'::jsonb)) limit 500 loop
+        k := jx->>'ref';
+        continue when k is null or (jx->>'x') is null or (jx->>'y') is null;
+        if k like 'i:%' then
+          update ideas set x = (jx->>'x')::real, y = (jx->>'y')::real where id = substr(k, 3) and (sup or by = me.name);
+        elsif sup then
+          insert into mind_pos (ref, x, y, by) values (k, (jx->>'x')::real, (jx->>'y')::real, me.name)
+          on conflict (ref) do update set x = excluded.x, y = excluded.y, by = excluded.by, at = now();
+        end if;
+      end loop;
+      return jsonb_build_object('ok', true);
+
+    -- ---------- v3: suggestion box
+    when 'suggestions' then
+      return jsonb_build_object('ok', true, 'items', (select coalesce(jsonb_agg(a100_sug(s, sup, me.name) order by s.at desc), '[]')
+                                                         from suggestions s where sup or s.by = me.name));
+
+    when 'suggest' then
+      if me.role = 'client' then perform a100_fail('forbidden', 'حساب العميل للاطلاع فقط'); end if;
+      if coalesce(b->>'cid', '') <> '' then
+        select * into sg from suggestions where cid = b->>'cid';
+        if sg.id is not null then return jsonb_build_object('ok', true, 'item', a100_sug(sg, sup, me.name), 'dup', true); end if;
+      end if;
+      v := left(trim(coalesce(b->>'text', '')), 2000);
+      if v = '' then perform a100_fail('bad_value', 'اكتب اقتراحك أولاً'); end if;
+      insert into suggestions (by, anon, kind, text, cid)
+      values (me.name, coalesce((b->>'anon')::boolean, false), left(coalesce(b->>'kind', ''), 40), v, nullif(b->>'cid', ''))
+      returning * into sg;
+      perform a100_log(case when sg.anon then 'عضو في الفريق' else me.name end, 'اقتراح', sg.id::text, 'جديد', '', left(v, 160));
+      perform a100_notify(array(select x2 from unnest(a100_sups()) x2 where x2 <> me.name), 'suggest', null, case when sg.anon then '' else me.name end,
+        case when sg.anon then 'اقتراح جديد بدون اسم: ' else me.name || ' اقترح: ' end || left(v, 140));
+      perform a100_push_flush();
+      return jsonb_build_object('ok', true, 'item', a100_sug(sg, sup, me.name), 'version', a100_bump());
+
+    when 'replySuggestion' then
+      if not sup then perform a100_fail('forbidden', 'الرد على الاقتراحات للمشرفين'); end if;
+      select * into sg from suggestions where id = (b->>'id')::bigint;
+      if sg.id is null then perform a100_fail('not_found', 'الاقتراح غير موجود'); end if;
+      k := coalesce(nullif(b->>'status', ''), sg.status);
+      if k not in ('جديد', 'قيد الدراسة', 'تم اعتمادها', 'مؤجلة') then perform a100_fail('bad_value', 'حالة غير معروفة'); end if;
+      v := case when b ? 'reply' then left(trim(coalesce(b->>'reply', '')), 2000) else sg.reply end;
+      update suggestions set status = k, reply = v,
+             reply_by = case when v <> sg.reply then me.name else reply_by end,
+             reply_at = case when v <> sg.reply then now() else reply_at end,
+             task = coalesce(nullif(b->>'task', ''), task)
+       where id = sg.id returning * into sg;
+      perform a100_log(me.name, 'اقتراح', sg.id::text, case when b ? 'reply' then 'رد' else 'الحالة' end, '', coalesce(nullif(v, ''), k));
+      perform a100_notify(array[sg."by"], 'suggest', null, me.name,
+        me.name || case when b ? 'reply' and v <> '' then ' ردّ على اقتراحك: ' || left(v, 120) else ' غيّر حالة اقتراحك إلى «' || k || '»' end);
+      perform a100_push_flush();
+      return jsonb_build_object('ok', true, 'item', a100_sug(sg, sup, me.name), 'version', a100_bump());
+
+    -- ---------- v3: library of important links (supervisors add, everyone reads)
+    when 'resources' then
+      return jsonb_build_object('ok', true, 'items', (select coalesce(jsonb_agg(a100_res(r) order by r.pinned desc, r.created_at desc), '[]')
+                                                         from resources r where not r.deleted));
+
+    when 'saveResource' then
+      if not sup then perform a100_fail('forbidden', 'المكتبة يديرها المشرفون'); end if;
+      jx := coalesce(b->'item', '{}'::jsonb);
+      v := left(trim(coalesce(jx->>'title', '')), 200);
+      if v = '' then perform a100_fail('bad_value', 'اكتب العنوان'); end if;
+      tmp := trim(coalesce(jx->>'url', ''));
+      if tmp <> '' and tmp !~* '^https?://' then perform a100_fail('bad_value', 'الرابط يجب أن يبدأ بـ https://'); end if;
+      if tmp = '' and trim(coalesce(jx->>'body', '')) = '' then perform a100_fail('bad_value', 'أضف رابطاً أو نصاً'); end if;
+      select * into rs from resources where id = coalesce((jx->>'id')::bigint, 0) and not deleted;
+      if rs.id is null then
+        insert into resources (title, url, category, body, pinned, by)
+        values (v, tmp, coalesce(nullif(left(trim(jx->>'category'), 60), ''), 'أخرى'), left(coalesce(jx->>'body', ''), 20000),
+                coalesce((jx->>'pinned')::boolean, false), me.name) returning * into rs;
+        perform a100_log(me.name, 'مكتبة', rs.id::text, 'إضافة', '', v);
+        if coalesce((b->>'notify')::boolean, false) then
+          perform a100_notify(array(select name from members where active and role <> 'client'), 'library', null, me.name, me.name || ' أضاف إلى المكتبة: ' || v);
+          perform a100_push_flush();
+        end if;
+      else
+        update resources set title = v, url = tmp, category = coalesce(nullif(left(trim(jx->>'category'), 60), ''), category),
+               body = left(coalesce(jx->>'body', body), 20000), pinned = coalesce((jx->>'pinned')::boolean, pinned), updated_at = now()
+         where id = rs.id returning * into rs;
+        perform a100_log(me.name, 'مكتبة', rs.id::text, 'تعديل', '', v);
+      end if;
+      return jsonb_build_object('ok', true, 'item', a100_res(rs), 'version', a100_bump());
+
+    when 'deleteResource' then
+      if not sup then perform a100_fail('forbidden', 'المكتبة يديرها المشرفون'); end if;
+      update resources set deleted = true, updated_at = now() where id = (b->>'id')::bigint returning * into rs;
+      if rs.id is null then perform a100_fail('not_found', 'العنصر غير موجود'); end if;
+      perform a100_log(me.name, 'مكتبة', rs.id::text, 'حذف', rs.title, '');
+      return jsonb_build_object('ok', true, 'version', a100_bump());
+
+    -- ---------- v3: news bar management
+    when 'announcements' then
+      if not sup then perform a100_fail('forbidden', 'التعميمات للمشرفين فقط'); end if;
+      return jsonb_build_object('ok', true, 'items', (select coalesce(jsonb_agg(a100_ann_row(z) order by z.at desc), '[]')
+                                                         from (select * from announcements order by at desc limit 60) z));
 
     else
       perform a100_fail('bad_action', 'طلب غير معروف');

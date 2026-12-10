@@ -4,17 +4,18 @@
    - phone/desktop notifications (Web Push) and what happens when one is tapped
    - background sync: changes made offline in the app are sent once there's a connection
    ===================================================================== */
-const VERSION = 'a100-v2.1.0';
+const VERSION = 'a100-v3.0.0';
 const SHELL = [
   './', 'index.html', 'app.html', 'app.webmanifest',
-  'assets/css/app.css', 'assets/css/v2.css', 'assets/css/mobile.css',
+  'assets/css/app.css', 'assets/css/v2.css', 'assets/css/v3.css', 'assets/css/v3-home.css', 'assets/css/v3-work.css', 'assets/css/v3-mind.css', 'assets/css/mobile.css',
   'assets/js/app.js', 'assets/js/api.js', 'assets/js/actions.js', 'assets/js/config.js', 'assets/js/fx.js', 'assets/js/icons.js',
   'assets/js/state.js', 'assets/js/ui.js', 'assets/js/util.js', 'assets/js/live.js', 'assets/js/push.js', 'assets/js/outbox.js',
   'assets/js/wa.js', 'assets/js/qr.js', 'assets/js/ics.js', 'assets/js/notify.js', 'assets/js/palette.js', 'assets/js/celebrate.js',
-  'assets/js/mobile.js',
+  'assets/js/mobile.js', 'assets/js/ticker.js', 'assets/js/swarm.js',
   'assets/js/views/common.js', 'assets/js/views/editor.js', 'assets/js/views/home.js', 'assets/js/views/pages.js', 'assets/js/views/tasks.js',
   'assets/js/views/notes.js', 'assets/js/views/timeline.js', 'assets/js/views/reports.js', 'assets/js/views/present.js',
   'assets/js/views/remind.js', 'assets/js/views/settings.js', 'assets/js/viz.js',
+  'assets/js/views/projects.js', 'assets/js/views/mind.js', 'assets/js/views/suggest.js', 'assets/js/views/library.js', 'assets/js/views/log.js',
   'assets/img/amana-white.png', 'assets/img/amana-colour.png', 'assets/img/amana-mark.png', 'assets/img/ifocus.png', 'assets/img/ifocus-on-dark.png',
   'assets/img/favicon.png', 'assets/img/pattern-tile.svg', 'assets/img/app-192.png', 'assets/img/apple-touch-icon.png',
   'assets/img/badge-96.png',
@@ -169,7 +170,7 @@ async function flushOutbox() {
       res = await fetch(`${conf.url}/rest/v1/rpc/api`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: conf.key, Authorization: `Bearer ${conf.key}` },
-        body: JSON.stringify({ action: it.action, body: { ...it.body, token } }),
+        body: JSON.stringify({ action: it.action, body: { ...it.body, token, src: 'offline' } }),
       });
     } catch {
       throw new Error('offline'); // the browser retries the sync later

@@ -1,4 +1,4 @@
-import { S, saveView, isSup, canEdit, canAdd, isOn } from '../state.js';
+import { S, saveView, isSup, canEdit, canAdd, isOn, projectOf, store } from '../state.js';
 import { esc, STATUS, statusKey, phaseMeta, isLate, isDone, fmtDate, relDue, isCritical, stats, nTasks, debounce } from '../util.js';
 import { icon } from '../icons.js';
 import { taskCard, statusPill, roleBadge, memberTitle, empty, sqRing } from './common.js';
@@ -21,6 +21,7 @@ export function filtered() {
     (!u.priority || t.priority === u.priority) &&
     (!u.late || isLate(t)) &&
     (!u.mine || isOn(t, S.me?.name)) &&
+    (!u.project || (u.project === '-' ? !t.project : t.project === u.project)) &&
     (!q || `${t.id} ${t.title} ${t.notes} ${t.needs} ${t.assignee}`.includes(q)));
 }
 
@@ -34,7 +35,108 @@ const SORTS = {
   status: (a, b) => STATUS.findIndex((s) => s.name === a.status) - STATUS.findIndex((s) => s.name === b.status),
   publish: (a, b) => (a.publish || '9') < (b.publish || '9') ? -1 : 1,
 };
-const sorted = (list) => [...list].sort((a, b) => SORTS[S.ui.sort](a, b) * S.ui.dir);
+const cmp = (a, b) => SORTS[S.ui.sort](a, b) * S.ui.dir;
+const sorted = (list) => [...list].sort(cmp);
+if (!('project' in S.ui)) S.ui.project = '';
+
+/* ------------------------------------------------------------------ projects & subtasks
+   shared with projects.js and editor.js */
+const FOLD_KEY = 'a100.fold';
+/** ids of parent tasks whose subtasks are collapsed (remembered per browser) */
+export const folded = () => new Set(store.read(FOLD_KEY, []));
+export function toggleFold(id, shut) {
+  const s = folded();
+  const on = shut ?? !s.has(id);
+  if (on) s.add(id); else s.delete(id);
+  store.write(FOLD_KEY, [...s].slice(-400));
+  return on;
+}
+export function setFold(ids, shut) {
+  const s = folded();
+  ids.forEach((id) => (shut ? s.add(id) : s.delete(id)));
+  store.write(FOLD_KEY, [...s].slice(-400));
+}
+
+/** small coloured project tag; a link to the project page unless link=false */
+export function projChip(id, { link = true } = {}) {
+  const p = projectOf(id);
+  if (!p) return '';
+  const tag = link ? 'a' : 'span';
+  return `<${tag} class="proj-chip"${link ? ` href="#/project/${encodeURIComponent(p.id)}"` : ''} style="--pc:${esc(p.color || '#b9b2f0')}" title="المشروع: ${esc(p.name)}">${icon('folder')}<span>${esc(p.name)}</span></${tag}>`;
+}
+
+/** direct subtasks of a task: the server's t.subs, refreshed from S.tasks when we hold the full task */
+export function subsOf(t) {
+  const byId = new Map(S.tasks.map((x) => [x.id, x]));
+  const list = Array.isArray(t.subs) ? [...t.subs] : [];
+  const have = new Set(list.map((x) => x.id));
+  S.tasks.forEach((x) => { if (x.parent === t.id && !have.has(x.id)) list.push(x); });
+  return list
+    .filter((x) => { const live = byId.get(x.id); return !live || live.parent === t.id; })
+    .map((x) => { const o = byId.get(x.id) || x; return { id: o.id, title: o.title, assignee: o.assignee, status: o.status, due: o.due || '', live: byId.has(x.id) }; });
+}
+/** «2/5» badge with the subtasks done / total */
+export function subBadge(t) {
+  const s = subsOf(t);
+  if (!s.length) return '';
+  const d = s.filter((x) => x.status === 'منجزة').length;
+  return `<span class="sub-badge${d === s.length ? ' all' : ''}" title="المهام الفرعية: ${d} من ${s.length} منجزة">${icon('tree')}${d}/${s.length}</span>`;
+}
+/** level of a task in its tree (1 = top level; the server allows 3) */
+export function depthOf(t) {
+  let d = 1;
+  let cur = t;
+  const seen = new Set();
+  while (cur?.parent && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    d++;
+    const pid = cur.parent;
+    cur = S.tasks.find((x) => x.id === pid);
+  }
+  return d;
+}
+/** every task under id (children, grandchildren…) among the tasks we hold */
+export function descendants(id) {
+  const out = new Set();
+  const walk = (pid) => S.tasks.forEach((x) => { if (x.parent === pid && !out.has(x.id) && x.id !== id) { out.add(x.id); walk(x.id); } });
+  walk(id);
+  return out;
+}
+/** flatten a list into tree order: [{ t, d (depth), n (children), open }]; tasks whose parent is not in the list are roots */
+export function treeRows(list, order = cmp, fold = folded()) {
+  const ids = new Set(list.map((t) => t.id));
+  const kids = new Map();
+  const roots = [];
+  for (const t of list) {
+    if (t.parent && t.parent !== t.id && ids.has(t.parent)) { if (!kids.has(t.parent)) kids.set(t.parent, []); kids.get(t.parent).push(t); }
+    else roots.push(t);
+  }
+  const out = [];
+  const seen = new Set();
+  const walk = (t, d) => {
+    if (seen.has(t.id)) return;
+    seen.add(t.id);
+    const ch = (kids.get(t.id) || []).sort(order);
+    const open = !fold.has(t.id);
+    out.push({ t, d, n: ch.length, open });
+    if (open) ch.forEach((c) => walk(c, d + 1));
+  };
+  [...roots].sort(order).forEach((t) => walk(t, 0));
+  return out;
+}
+export const foldBtn = (id, open, n) => `<button type="button" class="fold${open ? '' : ' shut'}" data-fold="${esc(id)}" aria-expanded="${open}" title="${open ? 'طيّ' : 'إظهار'} المهام الفرعية (${n})" aria-label="${open ? 'طيّ' : 'إظهار'} المهام الفرعية">▾</button>`;
+
+/** the shared task card plus the project tag, parent and subtask count */
+function card(t, o) {
+  const parent = t.parent ? (S.tasks.find((x) => x.id === t.parent)?.title || t.parentTitle || t.parent) : '';
+  const extra = [
+    t.project ? projChip(t.project) : '',
+    subBadge(t),
+    parent ? `<span class="tc-parent" title="ضمن: ${esc(parent)}">${icon('corner')}<span>${esc(parent)}</span></span>` : '',
+  ].join('');
+  const html = taskCard(t, o);
+  return extra ? html.replace('</h4>', `</h4><div class="tc-extra">${extra}</div>`) : html;
+}
 
 export const tasks = {
   title: 'لوحة المهام',
@@ -59,6 +161,7 @@ export const tasks = {
         ${sel('phase', 'كل المراحل', S.lists.phase?.length ? S.lists.phase : [...new Set(S.tasks.map((t) => t.phase))], u.phase)}
         ${sel('person', 'كل الفريق', S.team.map((m) => m.name), u.person)}
         ${sel('status', 'كل الحالات', STATUS.map((x) => x.name), u.status)}
+        ${projSel(u.project)}
         ${sel('priority', 'كل الأولويات', S.lists.priority?.length ? S.lists.priority : ['1 - حرجة', '2 - مهمة', '3 - مقترحة'], u.priority)}
         <label class="tog"><input type="checkbox" data-f="mine"${u.mine ? ' checked' : ''}><span>مهامي</span></label>
         <label class="tog bad"><input type="checkbox" data-f="late"${u.late ? ' checked' : ''}><span>المتأخرة</span></label>
@@ -81,6 +184,8 @@ export const tasks = {
       redrawResults(root);
     }));
     root.addEventListener('click', (e) => {
+      const fb = e.target.closest('[data-fold]');
+      if (fb) { toggleFold(fb.dataset.fold); redrawResults(root); return; }
       const th = e.target.closest('th[data-sort]');
       if (th) {
         const k = th.dataset.sort;
@@ -102,6 +207,13 @@ export const tasks = {
     redrawResults(root);
   },
 };
+
+function projSel(cur) {
+  if (!S.projects.length && !S.tasks.some((t) => t.project)) return '';
+  return `<label class="sel"><span class="sr">كل المشاريع</span><select data-f="project"><option value="">كل المشاريع</option>
+    <option value="-"${cur === '-' ? ' selected' : ''}>بدون مشروع</option>
+    ${S.projects.map((p) => `<option value="${esc(p.id)}"${p.id === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`;
+}
 
 function summary() {
   const s = stats(S.tasks);
@@ -128,7 +240,7 @@ function board(list) {
     const col = list.filter((t) => t.status === s.name);
     return `<section class="col st-${s.k}" data-drop-status="${esc(s.name)}">
       <header><i></i><h3>${s.name}</h3><span class="count">${col.length}</span></header>
-      <div class="col-body">${col.map((t) => taskCard(t)).join('') || `<p class="col-empty">${list.length ? 'لا مهام هنا' : 'لا نتائج للفلاتر الحالية'}</p>`}</div>
+      <div class="col-body">${col.map((t) => card(t)).join('') || `<p class="col-empty">${list.length ? 'لا مهام هنا' : 'لا نتائج للفلاتر الحالية'}</p>`}</div>
     </section>`;
   }).join('')}</div>`;
 }
@@ -142,7 +254,7 @@ function people(list) {
     const pct = all.length ? Math.round((all.filter(isDone).length / all.length) * 100) : 0;
     return `<section class="col" data-drop-person="${esc(m.name)}">
       <header>${roleBadge(m.title, 'xs')}<h3>${esc(m.name)}<small>${esc(m.title)}</small></h3>${sqRing(pct, 'sm')}</header>
-      <div class="col-body">${col.map((t) => taskCard(t, { showWho: false, drag: sup })).join('') || '<p class="col-empty">—</p>'}</div>
+      <div class="col-body">${col.map((t) => card(t, { showWho: false, drag: sup })).join('') || '<p class="col-empty">—</p>'}</div>
     </section>`;
   }).join('')}</div>`;
 }
@@ -151,11 +263,12 @@ function table(list) {
   const th = (k, label) => `<th data-sort="${k}" class="${S.ui.sort === k ? (S.ui.dir > 0 ? 'asc' : 'desc') : ''}">${label}</th>`;
   return `<div class="table-wrap"><table class="ttable">
     <thead><tr>${th('id', 'الرقم')}${th('title', 'المهمة')}${th('assignee', 'المسؤول')}${th('phase', 'المرحلة')}${th('priority', 'الأولوية')}${th('due', 'التسليم')}${th('publish', 'النشر')}${th('status', 'الحالة')}</tr></thead>
-    <tbody>${list.map((t) => {
+    <tbody>${treeRows(list).map(({ t, d, n, open }) => {
       const p = phaseMeta(t.phase);
-      return `<tr class="${isLate(t) ? 'late' : ''}${isDone(t) ? ' done' : ''}" data-open="${esc(t.id)}" tabindex="0">
+      const extra = `${t.project ? projChip(t.project) : ''}${subBadge(t)}`;
+      return `<tr class="${isLate(t) ? 'late' : ''}${isDone(t) ? ' done' : ''}${d ? ' sub' : ''}" data-open="${esc(t.id)}" tabindex="0" style="--d:${d}">
         <td><span class="tid" style="--c:${p.color}">${esc(t.id)}</span></td>
-        <td class="t-title">${esc(t.title)}${t.notes ? `<small>${esc(t.notes.slice(0, 80))}</small>` : ''}</td>
+        <td class="t-title"><div class="tt-in">${n ? foldBtn(t.id, open, n) : d ? `<span class="fold-sp">${icon('corner')}</span>` : ''}<div>${esc(t.title)}${extra ? `<span class="tc-extra">${extra}</span>` : ''}${t.notes ? `<small>${esc(t.notes.slice(0, 80))}</small>` : ''}</div></div></td>
         <td><span class="who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}</span></td>
         <td><span class="phase-chip" style="--c:${p.color}">${esc(p.short)}</span></td>
         <td>${isCritical(t) ? '<span class="prio">حرجة</span>' : esc(String(t.priority).replace(/^\d\s*-\s*/, ''))}</td>

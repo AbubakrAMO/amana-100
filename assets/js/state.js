@@ -6,7 +6,10 @@ export const S = {
   me: read('a100.me', null),
   scope: 'none', // none | public | full
   version: '',
-  tasks: [],
+  tasks: [], // members: only their own tasks (the server filters); supervisors: everything
+  pub: [], // every task without names or titles: totals, progress and the campaign route for everyone
+  projects: [], // [{ id, name, descr, color, owner, status, sort }]
+  suggestNew: 0, // supervisors: suggestions waiting for a reply
   approvals: [],
   team: [],
   lists: { status: [], priority: [], phase: [], approval: [] },
@@ -41,6 +44,11 @@ export const saveView = (v) => { S.ui.view = v; write('a100.view', v); };
 export const hooks = { rerender: () => {}, refresh: async () => {} };
 
 export const isSup = () => S.scope === 'full' && S.me?.role === 'supervisor';
+/** signed-in team member (not supervisor, not client) */
+export const isMember = () => S.scope === 'full' && S.me?.role === 'member';
+/** tasks to count for totals / progress / route: every task (anonymous for non-supervisors) */
+export const statTasks = () => (isSup() || !S.pub.length ? S.tasks : S.pub);
+export const projectOf = (id) => S.projects.find((p) => p.id === id) || null;
 /** co-assignees: «مشاركون» column, names separated by «،» */
 export const withList = (t) => String(t?.with || '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
 export const isOn = (t, name) => !!name && (t.assignee === name || withList(t).includes(name));
