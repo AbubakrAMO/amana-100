@@ -34,7 +34,7 @@ function pushCard() {
     ${status == null ? '<div class="loading"><span class="spinner"></span></div>' : `
     <p class="set-state ${cls}"><i></i><b>${title}</b></p>
     <p class="muted">${text}</p>
-    ${!server ? `<p class="note">${icon('alert')}إرسال الإشعارات من الخادم لم يُفعَّل بعد${isSup() ? ': نفّذ ملف <code>supabase/push-setup.sql</code> وانشر دالة <code>a100-push</code> (الخطوات في README).' : '. سيفعّله المشرف قريباً، وحتى ذلك تصلك التنبيهات داخل الموقع.'}</p>` : ''}
+    ${!server ? `<p class="note">${icon('alert')}<span>إرسال الإشعارات للجوال لم يُفعَّل بعد${isSup() ? ': يحتاج خطوتين في Supabase مرة واحدة (نشر دالة <code>a100-push</code> وتشغيل ملف <code>push-setup.sql</code>). حتى ذلك تصل التنبيهات داخل الموقع.' : '. سيفعّله المشرف قريباً، وحتى ذلك تصلك التنبيهات داخل الموقع.'}</span></p>` : ''}
     <div class="row">
       ${st === 'on' ? `<button type="button" class="btn primary" data-push-test>${icon('send')}إرسال إشعار تجريبي</button><button type="button" class="btn ghost" data-push-off>إيقاف على هذا الجهاز</button>`
         : st === 'off' || st === 'denied' ? `<button type="button" class="btn primary shine" data-push-on${server ? '' : ' disabled'}>${icon('bell')}تفعيل الإشعارات</button>`
