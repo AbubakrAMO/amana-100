@@ -270,7 +270,7 @@ const READY = [
   ['phone', 'فتح تطبيق الجوال', (u) => !!appUsers?.has(u.name)],
 ];
 const readyOf = (u) => READY.map(([, , ok]) => ok(u));
-const readyCell = (u) => `<span class="ready">${READY.map(([ico, label, ok]) => {
+const readyCell = (u) => `<span class="rdy">${READY.map(([ico, label, ok]) => {
   const on = ok(u);
   return `<i class="${on ? 'on' : ''}" title="${label}: ${on ? 'تم' : 'لم يتم بعد'}" aria-label="${label}: ${on ? 'تم' : 'لم يتم بعد'}">${icon(ico)}</i>`;
 }).join('')}</span>`;
@@ -279,7 +279,7 @@ function readySummary() {
   const act = usersCache.filter((u) => u.active);
   const all = act.filter((u) => readyOf(u).every(Boolean)).length;
   return `<p class="ready-sum"><span><b>${all} من ${act.length}</b> أكملوا خطوات «ابدأ هنا»</span>
-    ${READY.map(([ico, label]) => `<span class="ready"><i class="on">${icon(ico)}</i>${label}</span>`).join('')}</p>`;
+    ${READY.map(([ico, label]) => `<span class="rdy"><i class="on">${icon(ico)}</i>${label}</span>`).join('')}</p>`;
 }
 export const admin = {
   title: 'الإدارة',
