@@ -1,0 +1,51 @@
+/* «جولة تعريفية»: spotlight + explanation card (site and phone app) */
+.tour { position: fixed; inset: 0; z-index: 400; animation: tour-fade .25s ease; }
+.tour.out { opacity: 0; transition: opacity .2s ease; }
+.tour.solo { background: rgba(8, 5, 30, .66); backdrop-filter: blur(2px); }
+.tour-hole { position: fixed; pointer-events: none; outline: 2px solid var(--wo); outline-offset: 0; box-shadow: 0 0 0 6px color-mix(in srgb, var(--wo) 30%, transparent), 0 0 28px 4px color-mix(in srgb, var(--wo) 45%, transparent); animation: tour-pulse 2.2s ease-in-out infinite; }
+.tour.solo .tour-hole, .tour.solo .tour-dim { display: none; }
+.tour-dim { position: fixed; background: rgba(8, 5, 30, .66); }
+.tour.ready .tour-dim, .tour.ready .tour-hole { transition: left .35s cubic-bezier(.2, .8, .2, 1), top .35s cubic-bezier(.2, .8, .2, 1), width .35s cubic-bezier(.2, .8, .2, 1), height .35s cubic-bezier(.2, .8, .2, 1); }
+.tour-card { position: fixed; width: min(360px, calc(100vw - 24px)); background: var(--card); color: var(--ink); border: 1px solid var(--rule); box-shadow: inset 0 3px 0 var(--wo), 0 30px 70px -20px rgba(5, 3, 25, .7); padding: 16px 18px 14px; display: grid; gap: 8px; outline: none; }
+.tour.ready .tour-card { transition: left .35s cubic-bezier(.2, .8, .2, 1), top .35s cubic-bezier(.2, .8, .2, 1); }
+.tour-card.in { animation: tour-pop .3s cubic-bezier(.2, .8, .2, 1); }
+.tour.solo .tour-card { width: min(420px, calc(100vw - 24px)); }
+.tour-arrow { position: absolute; width: 14px; height: 14px; background: var(--card); border: 1px solid var(--rule); transform: translateX(-50%) rotate(45deg); }
+.tour-card[data-side="below"] .tour-arrow { top: -8px; border-right: 0; border-bottom: 0; box-shadow: -2px -2px 0 -1px var(--wo); }
+.tour-card[data-side="above"] .tour-arrow { bottom: -8px; border-left: 0; border-top: 0; }
+.tour.solo .tour-arrow { display: none; }
+.tour-head { display: flex; align-items: center; gap: 10px; }
+.tour-ico { display: grid; place-items: center; width: 34px; height: 34px; flex: none; background: color-mix(in srgb, var(--wo) 20%, transparent); color: color-mix(in srgb, var(--wo) 55%, var(--ink)); border: 1px solid color-mix(in srgb, var(--wo) 50%, transparent); }
+.tour-ico .ico { width: 18px; height: 18px; }
+.tour-n { font: 600 12px var(--fn); color: var(--mute); }
+.tour-x { margin-inline-start: auto; display: grid; place-items: center; width: 32px; height: 32px; border: 0; background: none; color: var(--mute); cursor: pointer; }
+.tour-x:hover { color: var(--ink); background: var(--bg2); }
+.tour-x .ico { width: 16px; height: 16px; }
+.tour-card h2 { margin: 2px 0 0; font-size: 17px; line-height: 1.4; }
+.tour-card p { margin: 0; font-size: 14px; line-height: 1.75; color: var(--mute); }
+.tour-card p b { color: var(--ink); }
+.tour-dots { display: flex; gap: 4px; margin: 4px 0 2px; }
+.tour-dots i { flex: 1; height: 3px; background: var(--rule); transition: background-color .3s; }
+.tour-dots i.on { background: var(--wo); }
+.tour-never { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); cursor: pointer; width: fit-content; }
+.tour-never input { width: 16px; height: 16px; accent-color: var(--pri); margin: 0; }
+.tour-act { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.tour-act > span { display: flex; gap: 6px; }
+.tour-skip { border: 0; background: none; color: var(--mute); font: inherit; font-size: 13px; padding: 6px 2px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tour-skip:hover { color: var(--ink); }
+.tour-act .btn.primary { min-width: 86px; }
+.tour-act .btn .ico { width: 16px; height: 16px; }
+html.touring { scroll-behavior: auto; }
+/* the phone: larger touch targets, card always the full width */
+@media (max-width: 600px) {
+  .tour-card { padding: 14px 16px 12px; }
+  .tour-act .btn.sm { height: 40px; }
+  .tour-never { padding: 4px 0; }
+}
+@keyframes tour-fade { from { opacity: 0; } }
+@keyframes tour-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes tour-pulse { 50% { outline-color: color-mix(in srgb, var(--wo) 55%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .tour, .tour-card.in, .tour-hole { animation: none; }
+  .tour.ready .tour-hole, .tour.ready .tour-card, .tour.ready .tour-dim { transition: none; }
+}

@@ -4,7 +4,15 @@ import { today, addDays } from './util.js';
 const host = location.hostname;
 const LOCAL = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost');
 /** live = connected to the Google Sheet · demo = local preview on a snapshot · unset = published without API_URL */
-const SUPA = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_KEY);
+// on this computer only: ?demo switches the tab to the local snapshot (data/demo.json), ?demo=0 back to live
+const DEMO = LOCAL && (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.has('demo')) sessionStorage.setItem('a100.demo', q.get('demo') === '0' ? '' : '1');
+    return sessionStorage.getItem('a100.demo') === '1';
+  } catch { return false; }
+})();
+const SUPA = !DEMO && !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_KEY);
 export const MODE = SUPA || CONFIG.API_URL ? 'live' : LOCAL ? 'demo' : 'unset';
 export const BACKEND = SUPA ? 'supabase' : CONFIG.API_URL ? 'sheet' : 'demo';
 /** the sheet is the store only with the Apps Script backend (or its local snapshot) */

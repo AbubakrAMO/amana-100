@@ -6,7 +6,7 @@
    by the service worker in the background. Replays are safe (client ids), so nothing doubles.
    ===================================================================== */
 import { CONFIG } from './config.js';
-import { api } from './api.js';
+import { api, BACKEND } from './api.js';
 import { S, setSession, store, prefs, isOn, withList } from './state.js';
 import { $, $$, esc, today, addDays, diffDays, fmtDate, relDue, timeAgo, STATUS, statusKey, nextStatus, isDone, isLate, isCritical, phaseMeta, ALL_PHASES, linkify, roleColor, isoOf, nTasks, debounce, campaignPosition, WEEKDAYS } from './util.js';
 import { icon } from './icons.js';
@@ -17,6 +17,8 @@ import { burstFrom, buzz, chime } from './celebrate.js';
 import { startLive } from './live.js';
 import { appURL, shareText } from './wa.js';
 import { sqRing } from './views/common.js';
+import { maybeTour, startTour, tourOpen } from './tour.js';
+import { appSteps } from './tour-steps.js';
 import { NOTE_COLORS, loadNotes, putNote, restoreNote, remindChoices, fmtRemind, upcomingNotes } from './views/notes.js';
 
 /* ------------------------------------------------------------------ state */
@@ -127,7 +129,7 @@ const ownItem = (x) => !x.owner || x.owner === me();
 async function readPending() { pend = (await box.all()).filter(ownItem); return pend; }
 
 function armBackground() {
-  if (!CONFIG.SUPABASE_URL || !S.token) return;
+  if (BACKEND !== 'supabase' || !S.token) return;
   kv.set('conf', { url: CONFIG.SUPABASE_URL.replace(/\/+$/, ''), key: CONFIG.SUPABASE_KEY }).catch(() => {});
   kv.set('token', S.token).catch(() => {});
   kv.set('owner', me()).catch(() => {});
@@ -982,6 +984,7 @@ function meHTML() {
     <label class="set-tog"><input type="checkbox" data-pref="motion" ${prefs.get('motion') ? 'checked' : ''}><span>الحركة والاحتفال<small>تأثير ذهبي عند إنجاز مهمة</small></span></label>
   </section>
   <section class="m-card m-links">
+    <button type="button" data-tour>${icon('help')}<span>جولة تعريفية: شرح كل الميزات</span></button>
     <button type="button" data-pw>${icon('key')}<span>تغيير كلمة المرور</span></button>
     <a href="./" target="_blank" rel="noopener">${icon('screen')}<span>فتح الموقع الكامل</span></a>
     <button type="button" class="bad" data-logout>${icon('logout')}<span>تسجيل الخروج</span></button>
@@ -1605,6 +1608,7 @@ const HANDLERS = [
   ['adv', (el) => advance(el.dataset.adv, el)],
   ['open', (el) => go(`#/t/${encodeURIComponent(el.dataset.open)}`)],
   ['go', (el, e) => { e.preventDefault(); go(el.dataset.go); }],
+  ['tour', () => startTour('app', me(), appSteps(S.me))],
   ['filter', (el, e) => {
     ui.filter = el.dataset.filter;
     if (el.dataset.scope) ui.scope = el.dataset.scope;
@@ -1966,6 +1970,8 @@ async function startApp() {
   live?.setMe(me());
   paintFocus();
   showFailed();
+  // first time on this phone: the «جولة تعريفية» (skippable, can be turned off for good)
+  setTimeout(() => { if (S.token && !sheet.kind && !tourOpen() && !document.querySelector('dialog[open]') && document.body.classList.contains('m-in')) maybeTour('app', me(), appSteps(S.me)); }, 900);
   clearInterval(ticker);
   ticker = setInterval(() => {
     if (document.hidden || !S.token) return;

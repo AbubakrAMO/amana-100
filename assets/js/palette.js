@@ -42,6 +42,7 @@ function actions() {
     { t: 'تصدير المهام إلى Excel', i: 'download', run: () => fire('a100:csv'), when: signed },
     { t: 'تبديل الوضع الليلي/النهاري', i: 'moon', run: () => document.querySelector('[data-theme-toggle]')?.click() },
     { t: 'اختصارات لوحة المفاتيح', i: 'keyboard', run: () => showHelp(), key: '?' },
+    { t: 'جولة تعريفية: شرح كل الميزات', i: 'help', run: () => document.dispatchEvent(new Event('a100:tour')), when: signed },
     { t: 'تسجيل الخروج', i: 'logout', run: () => document.querySelector('[data-logout]')?.click(), when: signed },
   ];
 }

@@ -25,6 +25,8 @@ import { suggest } from './views/suggest.js';
 import { library } from './views/library.js';
 import { log } from './views/log.js';
 import { paintTicker } from './ticker.js';
+import { maybeTour, startTour, tourOpen } from './tour.js';
+import { siteSteps } from './tour-steps.js';
 
 const ROUTES = {
   '': home, tasks, me, p: person, team, calendar, approvals, admin, login: loginView,
@@ -136,7 +138,7 @@ function soft() {
 }
 document.addEventListener('focusout', () => { if (pendingSoft) { pendingSoft = false; setTimeout(soft, 50); } });
 
-hooks.rerender = () => soft();
+hooks.rerender = () => { soft(); if (!toured) setTimeout(tour, 900); };
 hooks.refresh = refresh;
 
 /* ---------- header ---------- */
@@ -164,6 +166,7 @@ function paintHeader() {
          <a href="#/settings">${icon('sliders')}الإعدادات والإشعارات</a>
          ${sup ? `<a href="#/admin">${icon('key')}الإدارة والصلاحيات</a>` : ''}
          <button data-palette>${icon('search')}البحث السريع<kbd>Ctrl K</kbd></button>
+         <button data-tour>${icon('help')}جولة تعريفية</button>
          <button data-pw>${icon('key')}تغيير كلمة المرور</button>
          ${ON_SHEET && sup ? `<a href="${CONFIG.SHEET_URL}" target="_blank" rel="noopener">${icon('sheet')}فتح الشيت</a>` : ''}
          ${MODE === 'demo' ? `<button data-reset-demo>${icon('sync')}إعادة بيانات المعاينة</button>` : ''}
@@ -202,6 +205,7 @@ document.addEventListener('click', (e) => {
   if (menu && !t.closest('.menu')) menu.hidden = true;
   if (menu && t.closest('.menu a')) menu.hidden = true;
   if (t.closest('[data-palette],[data-palette-btn]')) { if (menu) menu.hidden = true; openPalette(); return; }
+  if (t.closest('[data-tour]')) { if (menu) menu.hidden = true; tour(true); return; }
   if (t.closest('[data-logout]')) { logout(); onSessionChange(); return; }
   if (t.closest('[data-pw]')) { changePassword(); return; }
   if (t.closest('[data-reset-demo]')) { resetDemo(); location.reload(); return; }
@@ -237,6 +241,20 @@ document.addEventListener('a100:note', (e) => { if (S.scope === 'full') quickNot
 document.addEventListener('a100:announce', () => announce());
 document.addEventListener('a100:ics', () => exportICS(true));
 document.addEventListener('a100:csv', () => exportCSV());
+
+/* ---------- «جولة تعريفية» ---------- */
+// shown once to every person on every device, after the first full sync; replay from the account menu or Ctrl+K
+let toured = false;
+function tour(force = false) {
+  if (!S.token || !S.me || S.scope !== 'full' || tourOpen()) return;
+  if (current?.view.bare || document.querySelector('dialog[open]') || $('#drawer')?.classList.contains('open')) { if (force) toast('أغلق النافذة المفتوحة أولاً', 'info'); return; }
+  if (force) { closeDrawer(); startTour('site', S.me.name, siteSteps(S.me)); return; }
+  if (toured) return;
+  toured = true;
+  maybeTour('site', S.me.name, siteSteps(S.me));
+}
+document.addEventListener('a100:tour', () => tour(true));
+document.addEventListener('a100:logout', () => { toured = false; });
 
 /* ---------- theme ---------- */
 function toggleTheme() {
