@@ -19,6 +19,7 @@ import { appURL, shareText } from './wa.js';
 import { sqRing } from './views/common.js';
 import { maybeTour, startTour, tourOpen } from './tour.js';
 import { appSteps } from './tour-steps.js';
+import { startItems, startHTML, startHidden, hideStart, showStart, markDone, markAppSeen, askPhone } from './start.js';
 import { NOTE_COLORS, loadNotes, putNote, restoreNote, remindChoices, fmtRemind, upcomingNotes } from './views/notes.js';
 
 /* ------------------------------------------------------------------ state */
@@ -680,6 +681,21 @@ function row(t, i = 0) {
 }
 const list = (arr) => `<ul class="m-list">${arr.map(row).join('')}</ul>`;
 
+/* «ابدأ هنا»: replaces the install / notifications promos until every step is done */
+function startCardM() {
+  if (!S.me || startHidden(me())) return '';
+  const items = startItems({ me: S.me, where: 'app', push: pushState, installed: isStandalone() });
+  return items.every((x) => x.done) ? '' : startHTML(items, { cls: 'm-start' });
+}
+function startDo(el) {
+  const k = el.dataset.startDo;
+  if (k === 'tour') startTour('app', me(), appSteps(S.me));
+  else if (k === 'pw') changePw().then(() => paintSoft());
+  else if (k === 'phone') askPhone(call, S.me).then((ok) => { if (ok) { setSession(S.token, S.me); paintSoft(); } });
+  else if (k === 'push') { if (M.pushOn && pushState === 'off') pushOn(el); else go('#/me'); }
+  else if (k === 'app') { if (installEvt) doInstall(); else go('#/me'); }
+}
+
 function promoHTML() {
   const out = [];
   const later = (k) => store.read(k, 0) > Date.now() - 7 * 864e5;
@@ -733,7 +749,7 @@ function todayHTML() {
     <a class="m-tile${now.length ? ' hot' : ''}" href="#/tasks" data-filter="today"><b>${now.length}</b><span>تسليم اليوم</span></a>
     <a class="m-tile" href="#/tasks" data-filter="open"><b>${open.length}</b><span>مفتوحة</span></a>
   </div>
-  ${promoHTML()}
+  ${startCardM() || promoHTML()}
   ${review.length ? `<section class="m-sec"><h2>${icon('eye')} بانتظار اعتمادك <small>${review.length}</small></h2>${list(review.slice(0, 4))}${review.length > 4 ? `<a class="m-more" href="#/tasks" data-filter="review" data-scope="all">عرض الكل (${review.length})</a>` : ''}</section>` : ''}
   ${help.length ? `<section class="m-sec"><h2>${icon('hand')} طلبات مساعدة <small>${help.length}</small></h2>${list(help.slice(0, 4))}</section>` : ''}
   <section class="m-sec">
@@ -985,6 +1001,7 @@ function meHTML() {
   </section>
   <section class="m-card m-links">
     <button type="button" data-tour>${icon('help')}<span>جولة تعريفية: شرح كل الميزات</span></button>
+    ${startHidden(me()) ? `<button type="button" data-start-show>${icon('target')}<span>ابدأ هنا: خطوات تجهيز حسابك</span></button>` : ''}
     <button type="button" data-pw>${icon('key')}<span>تغيير كلمة المرور</span></button>
     <a href="./" target="_blank" rel="noopener">${icon('screen')}<span>فتح الموقع الكامل</span></a>
     <button type="button" class="bad" data-logout>${icon('logout')}<span>تسجيل الخروج</span></button>
@@ -1609,6 +1626,10 @@ const HANDLERS = [
   ['open', (el) => go(`#/t/${encodeURIComponent(el.dataset.open)}`)],
   ['go', (el, e) => { e.preventDefault(); go(el.dataset.go); }],
   ['tour', () => startTour('app', me(), appSteps(S.me))],
+  ['startDo', (el) => startDo(el)],
+  ['startHide', () => { hideStart(me()); paint(true); toast('أُخفيت القائمة. خطواتها موجودة في «حسابي».', 'info', 5000); }],
+  ['startMark', (el) => { markDone(el.dataset.startMark, me()); paintSoft(); }],
+  ['startShow', () => { showStart(me()); go('#/today'); }],
   ['filter', (el, e) => {
     ui.filter = el.dataset.filter;
     if (el.dataset.scope) ui.scope = el.dataset.scope;
@@ -1970,6 +1991,7 @@ async function startApp() {
   live?.setMe(me());
   paintFocus();
   showFailed();
+  markAppSeen(me());
   // first time on this phone: the «جولة تعريفية» (skippable, can be turned off for good)
   setTimeout(() => { if (S.token && !sheet.kind && !tourOpen() && !document.querySelector('dialog[open]') && document.body.classList.contains('m-in')) maybeTour('app', me(), appSteps(S.me)); }, 900);
   clearInterval(ticker);
@@ -2008,6 +2030,7 @@ function boot() {
       if (m) go(`#/${m[1]}`);
     }
   });
+  document.addEventListener('a100:tourclosed', () => { if (S.token && ui.tab === 'today') paint(true); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (ui.tab === 'me') paintSoft(); });
   if (S.token && S.me) startApp(); else showLogin();
 }

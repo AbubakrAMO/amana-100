@@ -254,6 +254,7 @@ function tour(force = false) {
   maybeTour('site', S.me.name, siteSteps(S.me));
 }
 document.addEventListener('a100:tour', () => tour(true));
+document.addEventListener('a100:tourclosed', () => soft());
 document.addEventListener('a100:logout', () => { toured = false; });
 
 /* ---------- theme ---------- */

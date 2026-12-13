@@ -161,7 +161,7 @@ const demo = (() => {
     const u = db.users.find((x) => x.name === name && x.active);
     return u || null;
   };
-  const pub = (u) => ({ name: u.name, title: u.title, role: u.role, mustChange: !!u.mustChange });
+  const pub = (u) => ({ name: u.name, title: u.title, role: u.role, mustChange: !!u.mustChange, phone: u.phone || '' });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function route(action, b) {
@@ -263,7 +263,12 @@ const demo = (() => {
       }
       case 'users': {
         if (!sup) return fail('forbidden', 'للمشرفين فقط');
-        return { ok: true, users: db.users.map(({ name, title, role, active, mustChange, lastLogin }) => ({ name, title, role, active, mustChange, lastLogin })) };
+        return { ok: true, users: db.users.map(({ name, title, role, active, mustChange, lastLogin, phone }) => ({ name, title, role, active, mustChange, lastLogin, phone: phone || '', devices: 0 })) };
+      }
+      case 'setPhone': {
+        const d = String(b.phone || '').replace(/\D/g, '').replace(/^0/, '966');
+        u.phone = d; save();
+        return { ok: true, name: u.name, phone: d };
       }
       case 'resetPassword': {
         if (!sup) return fail('forbidden', 'للمشرفين فقط');

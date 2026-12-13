@@ -9,7 +9,9 @@ import { sqRing, taskCard, roleBadge, empty, sectionHead, statusStack, memberTit
 import { memberCard } from './home.js';
 import { login, saveApproval, adminCall, changePassword } from '../actions.js';
 import { modal, toast } from '../ui.js';
-import { MODE, ON_SHEET } from '../api.js';
+import { MODE, ON_SHEET, api } from '../api.js';
+import { pushStatus } from '../push.js';
+import { startItems, startHTML, startHidden, hideStart, markDone, appSeen, askPhone } from '../start.js';
 import { loadNotes, upcomingNotes, fmtRemind } from './notes.js';
 
 const pageHead = (eyebrow, ico, title, sub = '', side = '') => `
@@ -99,6 +101,39 @@ function todayPlan(name) {
   </section>`;
 }
 
+/* «ابدأ هنا» on top of «مهامي» until every step is done (or the person hides it) */
+let pushSt = null; // notifications on this device
+const meCall = (action, payload = {}) => api.call(action, { token: S.token, ...payload });
+function startBlock() {
+  const m = S.me;
+  if (!m || startHidden(m.name)) return '';
+  const items = startItems({ me: m, where: 'site', push: pushSt, installed: appSeen(m.name) });
+  return items.every((x) => x.done) ? '' : startHTML(items, { cls: 'rv' });
+}
+function startClick(e, root) {
+  const redraw = () => root.dispatchEvent(new CustomEvent('redraw', { bubbles: true }));
+  const who = S.me?.name;
+  if (e.target.closest('[data-start-hide]')) {
+    hideStart(who);
+    redraw();
+    toast('أُخفيت القائمة. تعيدها من البحث السريع (Ctrl+K) ← «ابدأ هنا»', 'info', 6000);
+    return;
+  }
+  const mk = e.target.closest('[data-start-mark]');
+  if (mk) { markDone(mk.dataset.startMark, who); redraw(); return; }
+  const b = e.target.closest('[data-start-do]');
+  if (!b) return;
+  const k = b.dataset.startDo;
+  if (k === 'tour') document.dispatchEvent(new Event('a100:tour'));
+  else if (k === 'pw') changePassword().then(redraw);
+  else if (k === 'phone') askPhone(meCall, S.me).then((ok) => { if (ok) redraw(); });
+  else if (k === 'push' || k === 'app') {
+    pushSt = null; // checked again on the way back
+    location.hash = '#/settings';
+    if (k === 'app') setTimeout(() => document.querySelector('[data-set-app]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 450);
+  }
+}
+
 export const me = {
   title: 'مهامي',
   private: true,
@@ -107,9 +142,11 @@ export const me = {
     const title = S.team.find((x) => x.name === m.name)?.title || m.title || '';
     return pageHead('مهامي', 'target', `${greeting()}، ${esc(m.name.split(' ')[0])}`, `${esc(title)} · ${m.role === 'supervisor' ? 'مشرف: تعدّل وتوزّع كل المهام' : m.role === 'client' ? 'حساب عرض' : 'تعدّل مهامك وتضيف مهام لنفسك'}`,
       canAdd() ? `<button class="btn primary shine" data-new>${icon('plus')}مهمة جديدة</button>` : '')
-      + `<div class="wrap">${m.role !== 'client' ? todayPlan(m.name) : ''}</div>` + personBody(m.name, true);
+      + `<div class="wrap">${startBlock()}${m.role !== 'client' ? todayPlan(m.name) : ''}</div>` + personBody(m.name, true);
   },
   mount(root) {
+    if (pushSt == null && !startHidden(S.me?.name)) pushStatus().then((s) => { pushSt = s; if (root.isConnected) root.dispatchEvent(new CustomEvent('redraw', { bubbles: true })); }).catch(() => {});
+    root.querySelector('[data-start]')?.addEventListener('click', (e) => startClick(e, root));
     loadNotes().then(() => { const b = root.querySelector('[data-tp-notes]'); if (b) b.innerHTML = notesBlock(); });
     root.querySelector('[data-quick-note]')?.addEventListener('click', () => document.dispatchEvent(new CustomEvent('a100:note', { detail: {} })));
   },
@@ -224,6 +261,26 @@ export const approvals = {
 
 /* ------------------------------------------------------------------ admin */
 let usersCache = null;
+let appUsers = null; // who opened the phone app recently (from the activity log)
+/* «جاهزية»: has each member finished «ابدأ هنا»? (own password, WhatsApp, notifications on a device, the phone app) */
+const READY = [
+  ['key', 'كلمة مرور خاصة', (u) => !u.mustChange],
+  ['wa', 'رقم واتساب', (u) => !!u.phone || u.role === 'client'],
+  ['bell', 'الإشعارات على جهاز', (u) => (u.devices || 0) > 0],
+  ['phone', 'فتح تطبيق الجوال', (u) => !!appUsers?.has(u.name)],
+];
+const readyOf = (u) => READY.map(([, , ok]) => ok(u));
+const readyCell = (u) => `<span class="ready">${READY.map(([ico, label, ok]) => {
+  const on = ok(u);
+  return `<i class="${on ? 'on' : ''}" title="${label}: ${on ? 'تم' : 'لم يتم بعد'}" aria-label="${label}: ${on ? 'تم' : 'لم يتم بعد'}">${icon(ico)}</i>`;
+}).join('')}</span>`;
+function readySummary() {
+  if (!usersCache?.length) return '';
+  const act = usersCache.filter((u) => u.active);
+  const all = act.filter((u) => readyOf(u).every(Boolean)).length;
+  return `<p class="ready-sum"><span><b>${all} من ${act.length}</b> أكملوا خطوات «ابدأ هنا»</span>
+    ${READY.map(([ico, label]) => `<span class="ready"><i class="on">${icon(ico)}</i>${label}</span>`).join('')}</p>`;
+}
 export const admin = {
   title: 'الإدارة',
   private: true,
@@ -233,16 +290,18 @@ export const admin = {
     return pageHead('الإدارة', 'key', 'الفريق والصلاحيات', 'أضف أعضاء، غيّر الصلاحيات، وأصدر كلمة مرور مؤقتة لمن نسي كلمته.',
       `<button class="btn primary shine" data-add-user>${icon('plus')}عضو جديد</button>`) + `
       <div class="wrap">
+        ${readySummary()}
         <div class="table-wrap"><table class="ttable admin">
-          <thead><tr><th>الاسم</th><th>المسمى</th><th>الصلاحية</th><th>آخر دخول</th><th>الحالة</th><th></th></tr></thead>
+          <thead><tr><th>الاسم</th><th>المسمى</th><th>الصلاحية</th><th>آخر دخول</th><th>الجاهزية</th><th>الحالة</th><th></th></tr></thead>
           <tbody id="users">${usersCache ? usersCache.map((u) => `<tr class="${u.active ? '' : 'off'}">
             <td><span class="who">${roleBadge(u.title, 'xs')}${esc(u.name)}</span></td>
             <td>${esc(u.title)}</td>
             <td><select data-role="${esc(u.name)}">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
             <td class="nowrap">${u.lastLogin ? timeAgo(u.lastLogin) : '<span class="muted">لم يدخل بعد</span>'}${u.mustChange ? '<small>بكلمة مؤقتة</small>' : ''}</td>
+            <td>${readyCell(u)}</td>
             <td><label class="tog sm"><input type="checkbox" data-active="${esc(u.name)}"${u.active ? ' checked' : ''}><span>${u.active ? 'نشط' : 'موقوف'}</span></label></td>
             <td><button class="btn ghost sm" data-reset="${esc(u.name)}">${icon('key')}كلمة مؤقتة</button></td>
-          </tr>`).join('') : `<tr><td colspan="6">${empty('جارٍ تحميل الفريق…', 'sync')}</td></tr>`}</tbody>
+          </tr>`).join('') : `<tr><td colspan="7">${empty('جارٍ تحميل الفريق…', 'sync')}</td></tr>`}</tbody>
         </table></div>
         ${ON_SHEET ? `<div class="admin-help rv">
           <h3>${icon('sheet')}كيف يعمل الربط مع الشيت</h3>
@@ -265,7 +324,9 @@ export const admin = {
   },
   async mount(root) {
     const load = async () => {
+      const opens = adminCall('log', { action: 'فتح', q: 'التطبيق', limit: 300 }).then((r) => new Set((r.items || []).map((x) => x.by))).catch(() => new Set());
       try { usersCache = (await adminCall('users')).users; } catch (e) { toast(e.message, 'err'); usersCache = []; }
+      appUsers = await opens;
       root.dispatchEvent(new CustomEvent('redraw', { bubbles: true }));
     };
     if (!usersCache) load();
@@ -310,7 +371,7 @@ ${site}
       } catch (err) { toast(err.message, 'err'); load(); }
     });
   },
-  unmount() { usersCache = null; },
+  unmount() { usersCache = null; appUsers = null; },
 };
 
 /* ------------------------------------------------------------------ login */

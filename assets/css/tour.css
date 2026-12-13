@@ -49,3 +49,41 @@ html.touring { scroll-behavior: auto; }
   .tour, .tour-card.in, .tour-hole { animation: none; }
   .tour.ready .tour-hole, .tour.ready .tour-card, .tour.ready .tour-dim { transition: none; }
 }
+
+/* «ابدأ هنا»: first steps checklist (site «مهامي» and app «اليوم») */
+.start { margin: 22px 0 6px; background: var(--card); border: 1px solid var(--rule); box-shadow: inset 0 3px 0 var(--wo), var(--shadow); padding: 16px 18px 10px; display: grid; gap: 12px; }
+.start-head { display: flex; align-items: center; gap: 12px; }
+.start-ico { display: grid; place-items: center; width: 40px; height: 40px; flex: none; background: color-mix(in srgb, var(--wo) 20%, transparent); color: color-mix(in srgb, var(--wo) 55%, var(--ink)); border: 1px solid color-mix(in srgb, var(--wo) 50%, transparent); }
+.start-head h2 { margin: 0; font-size: 17px; }
+.start-head p { margin: 0; font-size: 13px; color: var(--mute); }
+.start-x { margin-inline-start: auto; display: grid; place-items: center; width: 34px; height: 34px; border: 0; background: none; color: var(--mute); cursor: pointer; }
+.start-x:hover { color: var(--ink); background: var(--bg2); }
+.start-x .ico { width: 16px; height: 16px; }
+.start-bar { height: 4px; background: var(--rule); }
+.start-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--wo), var(--sa)); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.start-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 18px; }
+.start-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.start-n { display: grid; place-items: center; width: 28px; height: 28px; font: 700 13px var(--fn); border: 1px solid var(--rule); color: var(--mute); }
+.start-n .ico { width: 15px; height: 15px; }
+.start-list li.next .start-n { border-color: var(--wo); color: var(--ink); background: color-mix(in srgb, var(--wo) 18%, transparent); }
+.start-list li.done .start-n { border-color: transparent; background: var(--ok); color: #fff; }
+.start-txt { display: grid; min-width: 0; }
+.start-txt b { font-size: 14px; font-weight: 600; }
+.start-txt small { font-size: 12.5px; color: var(--mute); line-height: 1.5; }
+.start-list li.done .start-txt b { color: var(--mute); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mute) 50%, transparent); }
+.start-ok { font-size: 12.5px; font-weight: 600; color: var(--ok); }
+.start-skip { grid-column: 2 / -1; justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; color: var(--mute); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.start-skip:hover { color: var(--ink); }
+.start .btn.sm { white-space: nowrap; }
+/* in the phone app */
+.m-start { margin: 14px 0 12px; padding: 14px 14px 6px; }
+.m-start .start-list { grid-template-columns: 1fr; }
+.m-start .btn.sm { height: 36px; }
+/* «جاهزية» column for supervisors (الإدارة) */
+.ready { display: inline-flex; gap: 4px; align-items: center; }
+.ready i { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--rule); color: var(--faint); }
+.ready i.on { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.ready i .ico { width: 13px; height: 13px; }
+.ready-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 22px 0 12px; font-size: 14px; color: var(--mute); }
+.ready-sum b { color: var(--ink); }
+.ready-sum .ready i { width: 20px; height: 20px; }

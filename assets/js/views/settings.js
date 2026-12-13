@@ -73,7 +73,7 @@ function phoneCard() {
 function appCard() {
   const ios = isIOS();
   const android = isAndroid();
-  return `<section class="card set-card app-card">
+  return `<section class="card set-card app-card" data-set-app>
     <h2>${icon('phone')}تطبيق الجوال</h2>
     <div class="app-in">
       <div class="qr-box sm">${qrSVG(appURL(), { label: 'رابط تطبيق الجوال' })}</div>

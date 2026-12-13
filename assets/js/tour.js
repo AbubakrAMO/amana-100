@@ -139,6 +139,7 @@ export function startTour(id, who, all) {
     removeEventListener('scroll', queue, true);
     document.removeEventListener('keydown', onKey, true);
     document.documentElement.classList.remove('touring');
+    document.dispatchEvent(new CustomEvent('a100:tourclosed', { detail: { id, finished: never } }));
     root.classList.add('out');
     setTimeout(() => root.remove(), reduced ? 0 : 220);
     back?.focus?.({ preventScroll: true });

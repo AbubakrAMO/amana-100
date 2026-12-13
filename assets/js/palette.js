@@ -4,6 +4,7 @@ import { S, isSup, canAdd } from './state.js';
 import { esc, phaseMeta } from './util.js';
 import { icon } from './icons.js';
 import { modal } from './ui.js';
+import { showStart } from './start.js';
 
 const norm = (s) => String(s ?? '').toLowerCase()
   .replace(/[ً-ْـ]/g, '')
@@ -43,6 +44,7 @@ function actions() {
     { t: 'تبديل الوضع الليلي/النهاري', i: 'moon', run: () => document.querySelector('[data-theme-toggle]')?.click() },
     { t: 'اختصارات لوحة المفاتيح', i: 'keyboard', run: () => showHelp(), key: '?' },
     { t: 'جولة تعريفية: شرح كل الميزات', i: 'help', run: () => document.dispatchEvent(new Event('a100:tour')), when: signed },
+    { t: 'ابدأ هنا: خطوات تجهيز حسابك', i: 'target', run: () => { showStart(S.me?.name); if (location.hash === '#/me') document.dispatchEvent(new Event('redraw')); else location.hash = '#/me'; }, when: signed },
     { t: 'تسجيل الخروج', i: 'logout', run: () => document.querySelector('[data-logout]')?.click(), when: signed },
   ];
 }
