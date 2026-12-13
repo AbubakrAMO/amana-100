@@ -50,7 +50,7 @@ function prefsCard() {
     <h2>${icon('sliders')}التنبيهات داخل الموقع</h2>
     ${tog('sound', 'صوت التنبيه', 'نغمة قصيرة عند وصول تنبيه جديد')}
     ${tog('desk', 'نافذة منبثقة على الكمبيوتر', 'عندما يكون الموقع مفتوحاً في الخلفية')}
-    ${tog('motion', 'الحركات والاحتفالات', 'الرسوم المتحركة وقصاصات الذهب عند الإنجاز')}
+    ${tog('motion', 'الحركات والاحتفالات', `حركة الصفحات عند التمرير، والانتقالات، وقصاصات الذهب عند الإنجاز${matchMedia('(prefers-reduced-motion: reduce)').matches ? '. جهازك يطلب حركة أقل، لكن الموقع يتبع هذا المفتاح.' : ''}`)}
     <div class="row"><button type="button" class="btn ghost sm" data-sound-test>${icon('sound')}جرّب الصوت</button></div>
     <h3>${icon('moon')}المظهر</h3>
     <div class="segs" role="group" aria-label="المظهر">

@@ -45,10 +45,9 @@ html.touring { scroll-behavior: auto; }
 @keyframes tour-fade { from { opacity: 0; } }
 @keyframes tour-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 @keyframes tour-pulse { 50% { outline-color: color-mix(in srgb, var(--wo) 55%, transparent); } }
-@media (prefers-reduced-motion: reduce) {
-  .tour, .tour-card.in, .tour-hole { animation: none; }
-  .tour.ready .tour-hole, .tour.ready .tour-card, .tour.ready .tour-dim { transition: none; }
-}
+/* the site's «الحركات» switch (html.still) */
+:root.still .tour, :root.still .tour-card.in, :root.still .tour-hole { animation: none; }
+:root.still .tour.ready .tour-hole, :root.still .tour.ready .tour-card, :root.still .tour.ready .tour-dim { transition: none; }
 
 /* «ابدأ هنا»: first steps checklist (site «مهامي» and app «اليوم») */
 .start { margin: 22px 0 6px; background: var(--card); border: 1px solid var(--rule); box-shadow: inset 0 3px 0 var(--wo), var(--shadow); padding: 16px 18px 10px; display: grid; gap: 12px; }

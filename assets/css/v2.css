@@ -621,10 +621,9 @@ body.bare { background: #0a0820; }
   .notes-bar .tabs { order: 3; width: 100%; }
   .notes-bar .tab { flex: 1; justify-content: center; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .slide { transform: none !important; }
-  .bell-btn.has .ico { animation: none; }
-}
+/* the site's «الحركات» switch (html.still) */
+:root.still .slide { transform: none !important; }
+:root.still .bell-btn.has .ico { animation: none; }
 @media (forced-colors: active) {
   .tl-m::before, .sbar i, .sw-st { forced-color-adjust: none; }
 }

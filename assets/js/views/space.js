@@ -72,8 +72,10 @@ async function load(quiet = false) {
   const r = await act('mind', {}, { reload: false, quiet });
   if (req !== SP.req || !SP.el) return;
   if (!r) { SP.failed = !SP.loaded; paintChrome(); return; }
-  SP.data.ideas = r.ideas || [];
-  SP.data.links = (r.links || []).filter((l) => l.a.startsWith('i:') && l.b.startsWith('i:'));
+  // archived ideas live in «الأرشيف», not in the sky
+  SP.data.ideas = (r.ideas || []).filter((d) => !d.archived);
+  const live = new Set(SP.data.ideas.map((d) => `i:${d.id}`));
+  SP.data.links = (r.links || []).filter((l) => live.has(l.a) && live.has(l.b));
   SP.legacy = SP.data.ideas.length > 0 && !('cat' in SP.data.ideas[0]);
   SP.loaded = true; SP.failed = false; SP.loadedAt = Date.now();
   rebuild();
@@ -1371,7 +1373,9 @@ function panelHTML(d) {
       ${canAdd() ? `<button type="button" class="btn sm" data-sp-link>${icon('link')}اربطها بنجمة</button>` : ''}
       ${sup && !d.task ? `<button type="button" class="btn sm" data-sp-totask>${icon('checklist')}حوّلها لمهمة</button>` : ''}
       ${sup && !d.project && !SP.legacy ? `<button type="button" class="btn sm" data-sp-toproj>${icon('folder')}حوّلها لمشروع</button>` : ''}
-      ${mine(d) ? `<button type="button" class="btn ghost sm" data-sp-edit>${icon('edit')}تعديل</button><button type="button" class="btn ghost sm danger" data-sp-del>${icon('trash')}حذف</button>` : ''}
+      ${mine(d) ? `<button type="button" class="btn ghost sm" data-sp-edit>${icon('edit')}تعديل</button>` : ''}
+      ${sup ? `<button type="button" class="btn ghost sm" data-sp-arch title="تختفي من الفضاء وتبقى محفوظة في «الأرشيف»">${icon('archive')}أرشفة</button>` : ''}
+      ${mine(d) ? `<button type="button" class="btn ghost sm danger" data-sp-del>${icon('trash')}حذف</button>` : ''}
     </footer>`;
 }
 function paintPanel() {
@@ -1509,6 +1513,14 @@ async function deleteIdea(d) {
   closePanel();
   rebuild();
   toast('حُذفت الفكرة');
+}
+/** the star leaves the sky with its links; restoring brings both back */
+async function archiveIdea(d) {
+  if (!(await confirmBox('أرشفة الفكرة', `تختفي النجمة «${d.title}» من الفضاء ومن التوزيع، وتبقى محفوظة بروابطها في «الأرشيف» لتسترجعها متى شئت.`, 'أرشفة'))) return;
+  if (!(await act('archive', { kind: 'idea', id: d.id, on: true }, { reload: false }))) return;
+  closePanel();
+  await load(true);
+  toast('أُرشفت الفكرة', 'info', 6000, { label: 'تراجع', run: async () => { if (await act('archive', { kind: 'idea', id: d.id, on: false }, { reload: false })) load(true); } });
 }
 async function setStatus(d, status) {
   const prev = d.status;
@@ -1742,6 +1754,7 @@ function mount(root) {
     else if (d && t.matches('[data-sp-toproj]')) ideaToProject(d, () => { rebuild(); paintPanel(); });
     else if (d && t.matches('[data-sp-edit]')) editIdea(d);
     else if (d && t.matches('[data-sp-del]')) deleteIdea(d);
+    else if (d && t.matches('[data-sp-arch]')) archiveIdea(d);
   });
   paintChrome();
   syncAuto();

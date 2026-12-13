@@ -1,10 +1,10 @@
 // «الإلهام» (#/inspo): films, campaigns, identities and shows to learn from. Everyone adds; YouTube plays in place.
 // «الأرشيف» (#/archive): the Amana's raw footage and media libraries on Google Drive, browsable inside the page.
 // Both live in the «resources» table (kind 'inspo' / 'archive'), behind the login: no link is hard-coded here.
-import { S, isSup, canAdd } from '../state.js';
-import { esc, timeAgo } from '../util.js';
+import { S, isSup, canAdd, projectOf, isArchivedProject } from '../state.js';
+import { esc, timeAgo, nTasks } from '../util.js';
 import { icon } from '../icons.js';
-import { act } from '../actions.js';
+import { act, archiveItem } from '../actions.js';
 import { toast, modal, confirmBox } from '../ui.js';
 import { empty } from './common.js';
 
@@ -148,7 +148,8 @@ export const inspo = {
 };
 
 /* ================================================================ archive */
-const R = { items: null, open: new Set(), root: null, failed: false };
+// two tabs: «مجلدات الأمانة» (Drive) and «أرشيف العمل» (archived tasks, projects and ideas)
+const R = { items: null, open: new Set(), root: null, failed: false, tab: 'drive', ideas: null };
 
 function archiveCard(x) {
   const id = driveId(x.url);
@@ -184,7 +185,71 @@ async function archiveLoad() {
   if (R.items && !R.open.size && R.items[0] && driveId(R.items[0].url)) R.open.add(R.items[0].id);
   archivePaint();
 }
-function archivePaint() { const b = R.root?.querySelector('[data-ar-body]'); if (b) b.innerHTML = archiveBody(); }
+function archivePaint() {
+  const b = R.root?.querySelector('[data-ar-body]');
+  if (b) b.innerHTML = R.tab === 'work' ? workBody() : archiveBody();
+  const t = R.root?.querySelector('[data-ar-tabs]');
+  if (t) t.innerHTML = arTabs();
+}
+
+/* ---------- «أرشيف العمل» */
+/** archived tasks to list on their own: not those that went with an archived parent or project (they show under it) */
+function workTasks() {
+  const arch = S.archived || [];
+  const byId = new Map(arch.map((t) => [t.id, t]));
+  return arch.filter((t) => {
+    const par = byId.get(t.parent);
+    if (par && par.archived === t.archived) return false;
+    const p = projectOf(t.project);
+    return !(p && isArchivedProject(p) && p.archived && p.archived === t.archived);
+  }).sort((a, b) => (a.archived < b.archived ? 1 : -1));
+}
+const workProjects = () => S.projects.filter(isArchivedProject);
+const workCount = () => workTasks().length + workProjects().length + (R.ideas?.length || 0);
+const since = (at) => (at ? ` · ${timeAgo(at)}` : '');
+function workBody() {
+  const sup = isSup();
+  const tasks = workTasks(), projs = workProjects(), ideas = R.ideas;
+  const back = (kind, id) => (sup ? `<button type="button" class="btn ghost sm" data-aw="${kind}" data-aw-id="${esc(id)}">${icon('undo')}استرجاع</button>` : '');
+  const sec = (ico, title, list, row, none) => `<section class="lib-sec"><h3 class="lib-h">${icon(ico)}${title} <b>${list ? list.length : '…'}</b></h3>
+    ${!list ? '<div class="sk sk-card"></div>' : list.length ? `<div class="as-list">${list.map(row).join('')}</div>` : `<p class="muted small">${none}</p>`}</section>`;
+  const subs = (t) => (S.archived || []).filter((x) => x.parent === t.id && x.archived === t.archived).length;
+  const withP = (p) => (S.archived || []).filter((t) => t.project === p.id && t.archived === p.archived).length;
+  return `<p class="view-hint">${icon('archive')}ما يُؤرشف يخرج من القوائم واللوحات والإحصاءات، ويبقى هنا محفوظاً بسجله ومحادثته.${sup ? ' استرجعه بضغطة متى احتجته.' : ' يسترجعه المشرفون عند الحاجة.'}</p>
+    <div class="ar-work">
+    ${sec('checklist', 'المهام', tasks, (t) => `<div class="as-row off">
+      <button type="button" class="as-row-t" data-open="${esc(t.id)}"><span class="tid">${esc(t.id)}</span><span>${esc(t.title)}</span><small>${esc(t.status)}${t.assignee ? ` · ${esc(t.assignee)}` : ''}${subs(t) ? ` · ومعها ${subs(t)} فرعية` : ''}${since(t.archived)}</small></button>
+      ${back('task', t.id)}</div>`, 'لا مهام في الأرشيف.')}
+    ${sec('folder', 'المشاريع', projs, (p) => `<div class="as-row off">
+      <a class="as-row-t" href="#/project/${encodeURIComponent(p.id)}"><span class="tid" style="color:${esc(p.color || 'var(--mute)')}">${esc(p.id)}</span><span>${esc(p.name)}</span><small>${withP(p) ? `ومعه ${nTasks(withP(p))}` : 'بلا مهام'}${since(p.archived)}</small></a>
+      ${back('project', p.id)}</div>`, 'لا مشاريع في الأرشيف.')}
+    ${sec('orbit', 'الأفكار', ideas, (d) => `<div class="as-row off">
+      <div class="as-row-t"><span class="tid">✦</span><span>${esc(d.title)}</span><small>${esc(d.cat || 'أخرى')} · ${esc(d.by)}${since(d.archived)}</small></div>
+      ${back('idea', d.id)}</div>`, 'لا أفكار في الأرشيف.')}
+    </div>`;
+}
+async function workLoad() {
+  const r = await act('mind', {}, { reload: false, quiet: true });
+  R.ideas = (r?.ideas || []).filter((d) => d.archived).sort((a, b) => (a.archived < b.archived ? 1 : -1));
+  archivePaint();
+}
+async function restore(kind, id, b) {
+  b.disabled = true;
+  if (kind === 'idea') {
+    if (await act('archive', { kind, id, on: false }, { reload: false })) {
+      R.ideas = (R.ideas || []).filter((d) => d.id !== id);
+      toast('عادت الفكرة إلى فضاء الأفكار');
+      archivePaint();
+    } else b.disabled = false;
+    return;
+  }
+  if (await archiveItem(kind, id, false)) toast(kind === 'project' ? 'عاد المشروع ومهامه من الأرشيف' : `عادت ${id} من الأرشيف`);
+  else b.disabled = false;
+}
+const arTabs = () => `<div class="views" role="tablist" aria-label="الأرشيف">
+    <button role="tab" aria-selected="${R.tab === 'drive'}" data-ar-tab="drive">${icon('folder')}<span>مجلدات الأمانة</span></button>
+    <button role="tab" aria-selected="${R.tab === 'work'}" data-ar-tab="work">${icon('archive')}<span>أرشيف العمل</span><b class="cnt">${workCount()}</b></button>
+  </div>`;
 async function archiveEdit(x = {}) {
   const res = await modal({
     title: x.id ? 'تعديل الأرشيف' : 'أضف مجلداً للأرشيف',
@@ -205,20 +270,29 @@ async function archiveEdit(x = {}) {
 export const archive = {
   title: 'الأرشيف',
   private: true,
-  render() {
+  render(arg) {
+    R.tab = arg === 'work' ? 'work' : 'drive';
+    const work = R.tab === 'work';
     return `<section class="page-head"><div class="wrap ph-in">
-      <div><span class="eyebrow"><b>${icon('archive')}</b>الأرشيف</span><h1>أرشيف الأمانة</h1>
-        <p>المواد الخام ومكتبات الميديا من الاتصال المؤسسي: تصفّحها هنا مباشرة واستخدمها في المونتاج والتصميم.</p></div>
-      ${isSup() ? `<button class="btn primary shine" data-ar-add>${icon('plus')}أضف مجلداً</button>` : ''}
-    </div></section><div class="wrap" data-ar-body>${archiveBody()}</div>`;
+      <div><span class="eyebrow"><b>${icon('archive')}</b>الأرشيف</span><h1>${work ? 'أرشيف العمل' : 'أرشيف الأمانة'}</h1>
+        <p>${work ? 'المهام والمشاريع والأفكار المؤرشفة: خارج القوائم والإحصاءات، ومحفوظة كاملة لترجع متى احتجتها.'
+          : 'المواد الخام ومكتبات الميديا من الاتصال المؤسسي: تصفّحها هنا مباشرة واستخدمها في المونتاج والتصميم.'}</p></div>
+      ${isSup() && !work ? `<button class="btn primary shine" data-ar-add>${icon('plus')}أضف مجلداً</button>` : ''}
+    </div></section><div class="wrap"><div class="toolbar" data-ar-tabs>${arTabs()}</div><div data-ar-body>${work ? workBody() : archiveBody()}</div></div>`;
   },
+  // data changes repaint the lists only: the open Drive folders keep their frames
+  soft() { archivePaint(); },
   mount(root) {
     R.root = root;
     R.items = null;
+    R.ideas = null;
     archiveLoad();
+    workLoad();
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (b.dataset.arTab) { if (b.dataset.arTab !== R.tab) location.hash = b.dataset.arTab === 'work' ? '#/archive/work' : '#/archive'; return; }
+      if (b.dataset.aw) { restore(b.dataset.aw, b.dataset.awId, b); return; }
       if (b.matches('[data-ar-add]')) { archiveEdit(); return; }
       const id = +(b.dataset.arToggle || b.dataset.arEdit || b.dataset.arDel || 0);
       const x = (R.items || []).find((i) => i.id === id);

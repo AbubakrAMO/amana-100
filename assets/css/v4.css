@@ -11,6 +11,11 @@
 .ed-open { border-inline-start-color: var(--wo); }
 .ed-cancelled > span, .ed-open > span { flex: 1; min-width: 180px; }
 .ed-cancelled .ico, .ed-open .ico { width: 18px; height: 18px; flex: none; }
+/* archived: a task, a project page, and «أرشيف العمل» */
+.ed-archived { border-inline-start-color: var(--gold, #c9a24a); }
+.proj-arch { margin-top: 14px; }
+.ar-work a.as-row-t { text-decoration: none; }
+.ar-work .as-row-t .tid { min-width: 2.2em; text-align: center; }
 .open-col > header { color: var(--wo); }
 .open-col { border-top: 3px solid var(--wo); }
 .check.sm { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: var(--mute); }
@@ -171,9 +176,8 @@
   [dir="rtl"] .sp-panel { transform: translateY(105%); }
   .sp-panel.open { transform: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .sp-panel { transition: none; }
-}
+/* the site's «الحركات» switch (html.still) */
+:root.still .sp-panel { transition: none; }
 
 /* ---------- «التوزيع» ---------- */
 .as-head-tools { display: flex; align-items: center; }

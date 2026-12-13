@@ -1,6 +1,6 @@
 // «شريط الأخبار»: supervisors post short news for a time window. Urgent = red, important = gold, info = purple.
 // Signed-in team members see every live item; public visitors only items marked public.
-import { S, store } from './state.js';
+import { S, store, motionOn } from './state.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
 
@@ -53,7 +53,7 @@ export function paintTicker() {
     ${items.length > 1 ? `<span class="tk-count">${idx + 1}/${items.length}</span>` : ''}
     ${items[idx].level !== 'urgent' ? `<button class="tk-x" type="button" data-tk-hide="${items[idx].id}" aria-label="إخفاء">${icon('x')}</button>` : ''}
   </div>`;
-  if (items.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (items.length > 1 && motionOn()) {
     timer = setInterval(() => {
       const ps = box.querySelectorAll('.tk-item');
       ps[idx]?.classList.remove('on');

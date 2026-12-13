@@ -1,11 +1,14 @@
 // Motion layer: edge shine that follows the pointer, scroll reveals, count-ups, hero tilt,
 // scroll progress bar, section-head line draw, metro train glide and a light hero parallax.
-import { prefs } from './state.js';
+import { motionOn } from './state.js';
 
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+// the site's «الحركات» switch decides (see state.js); the OS setting alone no longer stops the motion
+const still = () => !motionOn();
 const scrollTimeline = CSS.supports?.('animation-timeline: view()');
 const counted = new Set();
-document.documentElement.classList.toggle('sdl', !!scrollTimeline && !reduce.matches);
+const setSdl = () => document.documentElement.classList.toggle('sdl', !!scrollTimeline && !still());
+setSdl();
+document.addEventListener('a100:motion', () => { setSdl(); enhance(document); });
 
 /** pointer position inside every .shine card → --mx/--my (drives the border spotlight + inner glow) */
 export function initPointer() {
@@ -22,7 +25,7 @@ export function initPointer() {
         el.style.setProperty('--my', `${last.clientY - r.top}px`);
       }
       const hero = last.target.closest?.('.hero');
-      if (hero && !reduce.matches) {
+      if (hero && !still()) {
         const r = hero.getBoundingClientRect();
         const x = (last.clientX - r.left) / r.width, y = (last.clientY - r.top) / r.height;
         hero.style.setProperty('--hx', `${x * 100}%`);
@@ -37,7 +40,7 @@ export function initPointer() {
 let io;
 /** reveal on scroll: native scroll-driven CSS where supported, IntersectionObserver otherwise */
 export function enhance(root = document) {
-  if (!scrollTimeline || reduce.matches) {
+  if (!scrollTimeline || still()) {
     io ||= new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
     root.querySelectorAll('.rv:not(.in)').forEach((el) => io.observe(el));
   }
@@ -49,8 +52,6 @@ export function enhance(root = document) {
   root.querySelectorAll('.metro').forEach((m) => glideTrain(m, replay));
   hero = root.querySelector?.('.hero') || hero;
 }
-
-const still = () => reduce.matches || prefs.get('motion') === false;
 
 /* ---- section heads: a thin accent line draws under the title when it comes into view */
 let lio;
@@ -110,7 +111,7 @@ function countUp(el) {
   const key = el.dataset.key || '';
   const to = Number(el.dataset.count) || 0;
   const suffix = el.dataset.suffix || '';
-  if (reduce.matches || (key && counted.has(key + ':' + to))) { el.textContent = to + suffix; return; }
+  if (still() || (key && counted.has(key + ':' + to))) { el.textContent = to + suffix; return; }
   el.textContent = '0' + suffix;
   cio ||= new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return;
@@ -155,6 +156,6 @@ export function tickCountdown(root, target) {
 
 /** view transitions between pages (falls back to an instant swap) */
 export function transition(fn) {
-  if (!document.startViewTransition || reduce.matches) { fn(); return; }
+  if (!document.startViewTransition || still()) { fn(); return; }
   document.startViewTransition(fn);
 }

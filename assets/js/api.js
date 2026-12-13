@@ -186,7 +186,7 @@ const demo = (() => {
       case 'ping': return { ok: true, version: db.ver };
       case 'public': return {
         ok: true, version: db.ver, scope: 'public', team: team.map(({ name, title }) => ({ name, title })),
-        tasks: db.tasks.map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })),
+        tasks: db.tasks.filter((t) => !t.archived).map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })),
         approvals: db.approvals.map(({ status, before }) => ({ status, before })), lists: lists(), lastActivity: db.activity[0]?.at || '',
       };
       case 'login': {
@@ -200,7 +200,7 @@ const demo = (() => {
     if (!u) return fail('auth', 'سجّل الدخول أولاً');
     const sup = u.role === 'supervisor';
     switch (action) {
-      case 'data': return { ok: true, version: db.ver, scope: 'full', me: pub(u), tasks: sup ? db.tasks : db.tasks.filter((t) => isOn(t, u.name) || (!t.assignee && t.createdBy === u.name)), pub: db.tasks.map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })), projects: db.projects || [], approvals: db.approvals, team, lists: lists(), activity: db.activity.slice(0, 60), threads: threads() };
+      case 'data': return { ok: true, version: db.ver, scope: 'full', me: pub(u), tasks: sup ? db.tasks : db.tasks.filter((t) => isOn(t, u.name) || (!t.assignee && t.createdBy === u.name)), pub: db.tasks.filter((t) => !t.archived).map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })), projects: db.projects || [], approvals: db.approvals, team, lists: lists(), activity: db.activity.slice(0, 60), threads: threads() };
       case 'setPassword': {
         if (b.old !== u.pw) return fail('bad_login', 'كلمة المرور الحالية غير صحيحة');
         if (String(b.password || '').length < 6) return fail('weak', 'يجب ألا تقل كلمة المرور عن 6 أحرف');
@@ -302,6 +302,11 @@ const demo = (() => {
     }
     // ---------- v4: idea space, projects, inspiration, archive
     const ideaOf = (id) => db.ideas.find((x) => x.id === id && !x.deleted);
+    // a project archives with its live tasks; restoring brings back those archived with it (same stamp)
+    const projArch = (pj, on, at) => {
+      if (on && !pj.archived) { pj.archived = at; db.tasks.forEach((t) => { if (t.project === pj.id && !t.archived) t.archived = at; }); }
+      else if (!on && pj.archived) { db.tasks.forEach((t) => { if (t.project === pj.id && t.archived === pj.archived) t.archived = ''; }); pj.archived = ''; }
+    };
     const linkOnce = (a, c, label) => { if (!db.links.some((l) => (l.a === a && l.b === c) || (l.a === c && l.b === a))) db.links.push({ id: Math.max(0, ...db.links.map((l) => l.id)) + 1, a, b: c, label, by: u.name }); };
     switch (action) {
       case 'mind': return { ok: true, ideas: db.ideas.filter((x) => !x.deleted), links: db.links, pos: {} };
@@ -352,8 +357,35 @@ const demo = (() => {
         let pj = db.projects.find((x) => x.id === s.id);
         if (!pj) { pj = { id: 'P' + (db.projects.length + 1), name: '', descr: '', color: '', owner: '', status: 'نشط', sort: db.projects.length + 1 }; db.projects.push(pj); }
         Object.assign(pj, { name: s.name ?? pj.name, descr: s.descr ?? pj.descr, color: s.color ?? pj.color, owner: s.owner ?? pj.owner, status: s.status || pj.status });
+        projArch(pj, pj.status === 'مؤرشف', new Date().toISOString());
         bump();
         return { ok: true, project: { ...pj }, version: db.ver };
+      }
+      case 'archive': {
+        if (!sup) return fail('forbidden', 'الأرشفة للمشرفين');
+        const on = b.on !== false, at = new Date().toISOString(), verb = on ? 'أرشفة' : 'استرجاع';
+        if (b.kind === 'task') {
+          const t = db.tasks.find((x) => x.id === b.id);
+          if (!t) return fail('not_found', 'المهمة غير موجودة');
+          const tree = new Set([t.id]);
+          for (let grew = true; grew;) { grew = false; for (const x of db.tasks) if (x.parent && tree.has(x.parent) && !tree.has(x.id)) { tree.add(x.id); grew = true; } }
+          const was = t.archived;
+          for (const x of db.tasks) if (tree.has(x.id)) { if (on && !x.archived) x.archived = at; else if (!on && was && x.archived === was) x.archived = ''; }
+          log(u.name, verb, t.id, 'المهمة', '', t.title);
+        } else if (b.kind === 'project') {
+          const pj = (db.projects || []).find((x) => x.id === b.id);
+          if (!pj) return fail('not_found', 'المشروع غير موجود');
+          pj.status = on ? 'مؤرشف' : pj.status === 'مؤرشف' ? 'نشط' : pj.status;
+          projArch(pj, on, at);
+          log(u.name, verb, pj.id, 'المشروع', '', pj.name);
+        } else if (b.kind === 'idea') {
+          const d = ideaOf(b.id);
+          if (!d) return fail('not_found', 'الفكرة غير موجودة');
+          d.archived = on ? d.archived || at : '';
+          log(u.name, verb, d.id, 'الفكرة', '', d.title);
+        } else return fail('bad_value', 'نوع غير معروف');
+        bump();
+        return { ok: true, version: db.ver };
       }
       case 'ideaToTask': case 'ideaToProject': {
         if (!sup) return fail('forbidden', 'للمشرفين فقط');

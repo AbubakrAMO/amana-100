@@ -4,7 +4,7 @@ import { MODE, BACKEND, ON_SHEET, resetDemo } from './api.js';
 import { $, esc, nextStatus } from './util.js';
 import { icon } from './icons.js';
 import { closeDrawer, paintSync, setSync, toast } from './ui.js';
-import { refresh, poll, logout, changePassword, saveTask, track } from './actions.js';
+import { refresh, poll, logout, changePassword, saveTask, track, findTask } from './actions.js';
 import * as fx from './fx.js';
 import { initNotify, setTitle, liveUp, onSessionChange, announce } from './notify.js';
 import { initPalette, openPalette } from './palette.js';
@@ -71,7 +71,7 @@ function parse() {
 let pendingTask = '';
 function openWhenReady(id) {
   if (S.scope === 'full' && S.tasks.length) {
-    if (S.tasks.some((t) => t.id === id)) openTask(id); else toast(`المهمة ${id} غير موجودة`, 'err');
+    if (findTask(id)) openTask(id); else toast(`المهمة ${id} غير موجودة`, 'err');
     return;
   }
   pendingTask = id;

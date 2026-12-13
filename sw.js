@@ -4,7 +4,7 @@
    - phone/desktop notifications (Web Push) and what happens when one is tapped
    - background sync: changes made offline in the app are sent once there's a connection
    ===================================================================== */
-const VERSION = 'a100-v4.1.0';
+const VERSION = 'a100-v4.2.0';
 const SHELL = [
   './', 'index.html', 'app.html', 'app.webmanifest',
   'assets/css/app.css', 'assets/css/v2.css', 'assets/css/v3.css', 'assets/css/v3-home.css', 'assets/css/v3-work.css', 'assets/css/v3-mind.css', 'assets/css/mobile.css', 'assets/css/tour.css', 'assets/css/v4.css',

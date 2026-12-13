@@ -468,8 +468,7 @@ body.m dialog.modal { margin-bottom: max(16px, env(safe-area-inset-bottom)); }
 @media (hover: hover) {
   .m-acts button:hover, .m-tile:hover, .ms-tools > *:hover { border-color: var(--sa); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .m-panel { transition-duration: .01ms; }
-  .mt-in { transition: none; }
-  .mn-in, .mn-in.next, .mn-in.lv-urgent { animation: none; }
-}
+/* the site's «الحركات» switch (html.still) */
+:root.still .m-panel { transition-duration: .01ms; }
+:root.still .mt-in { transition: none; }
+:root.still .mn-in, :root.still .mn-in.next, :root.still .mn-in.lv-urgent { animation: none; }

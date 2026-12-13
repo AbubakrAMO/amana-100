@@ -1,13 +1,12 @@
 // Cursor swarm: coloured "multiplayer" cursors with team first names that build a grid of cards.
 // Transforms only, one rAF loop that sleeps between moves, paused when hidden or off-screen.
-import { S, prefs } from './state.js';
+import { S, motionOn } from './state.js';
 
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const COLORS = ['--sa', '--wo', '--ar', '--vi', '--gu', '--la'];
 const ARROW = '<svg viewBox="0 0 16 20" aria-hidden="true"><path d="M1.5 1.5 14 11l-6.2.7-3.4 6z"/></svg>';
 
-/** motion allowed: OS setting + the user's own preference */
-export const motionOn = () => !reduce.matches && prefs.get('motion') !== false;
+/** motion allowed: the site's «الحركات» switch (see state.js) */
+export { motionOn };
 
 const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 const rnd = (a, b) => a + Math.random() * (b - a);

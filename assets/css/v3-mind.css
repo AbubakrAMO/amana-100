@@ -133,8 +133,7 @@
   .mm-zoom { bottom: calc(10px + env(safe-area-inset-bottom)); inset-inline-start: 10px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mm-world.glide { transition: none; }
-  .mm-node.in, .mm-node.pulse, .mm-pop { animation: none; }
-  .mm-node { transition: none; }
-}
+/* the site's «الحركات» switch (html.still) */
+:root.still .mm-world.glide { transition: none; }
+:root.still .mm-node.in, :root.still .mm-node.pulse, :root.still .mm-pop { animation: none; }
+:root.still .mm-node { transition: none; }

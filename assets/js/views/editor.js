@@ -1,8 +1,8 @@
-import { S, canEdit, isSup, canAdd, withList, markSeen, projectOf, hooks } from '../state.js';
+import { S, canEdit, isSup, canAdd, withList, markSeen, projectOf, hooks, isArchivedProject } from '../state.js';
 import { esc, phaseMeta, fmtDate, relDue, isLate, linkify, timeAgo, STATUS, today } from '../util.js';
 import { icon } from '../icons.js';
 import { openDrawer, closeDrawer, confirmBox, describeActivity, modal, toast } from '../ui.js';
-import { saveTask, createTask, removeTask, loadThread, sendMessage, adminCall, act, findTask } from '../actions.js';
+import { saveTask, createTask, removeTask, loadThread, sendMessage, adminCall, act, findTask, archiveItem } from '../actions.js';
 import { roleBadge, memberTitle, statusPill } from './common.js';
 import { projChip, subsOf, depthOf, descendants } from './tasks.js';
 import { burstFrom } from '../celebrate.js';
@@ -278,7 +278,7 @@ function repaintStatus(panel, t) {
 
 /* ------------------------------------------------------------------ project, parent and subtasks */
 const short = (s, n = 60) => { const v = String(s || ''); return v.length > n ? `${v.slice(0, n - 1)}…` : v; };
-const projOpts = (cur) => `<option value="">بدون مشروع</option>${S.projects.map((p) => `<option value="${esc(p.id)}"${p.id === cur ? ' selected' : ''}>${esc(p.name)}${p.status !== 'نشط' ? ` (${esc(p.status)})` : ''}</option>`).join('')}`;
+const projOpts = (cur) => `<option value="">بدون مشروع</option>${S.projects.filter((p) => !isArchivedProject(p) || p.id === cur).map((p) => `<option value="${esc(p.id)}"${p.id === cur ? ' selected' : ''}>${esc(p.name)}${p.status !== 'نشط' ? ` (${esc(p.status)})` : ''}</option>`).join('')}`;
 /** candidate parents: any task except itself and its descendants, at most level 2 so the child stays within 3 levels */
 function parentOpts(t, cur) {
   const bad = t?.id ? descendants(t.id) : new Set();
@@ -376,8 +376,9 @@ export function openTask(id) {
         </div>
       </header>
       ${crumb(t)}
-      ${t.status === 'ملغاة' ? `<p class="ed-cancelled">${icon('x')}<span>هذه المهمة <b>ملغاة</b>: لا تظهر في اللوحات ولا تُحسب في الإنجاز.</span>${sup ? `<button type="button" class="btn ghost sm" data-restore>${icon('undo')}استرجاع</button>` : ''}</p>` : ''}
-      ${!t.assignee && t.status !== 'ملغاة' ? `<p class="ed-open">${icon('hand')}<span>هذه المهمة <b>بانتظار التوزيع</b>${sup ? '. اختر لها مسؤولاً من «المسؤول الرئيسي» أو من صفحة «التوزيع».' : '. سيختار المشرف من ينفّذها.'}</span>${sup ? `<a class="btn ghost sm" href="#/assign">${icon('users')}التوزيع</a>` : ''}</p>` : ''}
+      ${t.archived ? `<p class="ed-cancelled ed-archived">${icon('archive')}<span>هذه المهمة <b>مؤرشفة</b>${isArchivedProject(projectOf(t.project)) ? ' مع مشروعها' : ''}: لا تظهر في القوائم ولا اللوحات ولا تُحسب في الإنجاز.</span>${sup ? `<button type="button" class="btn ghost sm" data-unarchive>${icon('undo')}استرجاع من الأرشيف</button>` : ''}</p>` : ''}
+      ${t.status === 'ملغاة' && !t.archived ? `<p class="ed-cancelled">${icon('x')}<span>هذه المهمة <b>ملغاة</b>: لا تظهر في اللوحات ولا تُحسب في الإنجاز.</span>${sup ? `<button type="button" class="btn ghost sm" data-restore>${icon('undo')}استرجاع</button>` : ''}</p>` : ''}
+      ${!t.assignee && t.status !== 'ملغاة' && !t.archived ? `<p class="ed-open">${icon('hand')}<span>هذه المهمة <b>بانتظار التوزيع</b>${sup ? '. اختر لها مسؤولاً من «المسؤول الرئيسي» أو من صفحة «التوزيع».' : '. سيختار المشرف من ينفّذها.'}</span>${sup ? `<a class="btn ghost sm" href="#/assign">${icon('users')}التوزيع</a>` : ''}</p>` : ''}
       ${can ? `<label class="field big"><span>المهمة</span><textarea name="title" rows="3" required>${esc(t.title)}</textarea></label>`
         : `<h2 class="ed-title">${esc(t.title)}</h2>`}
       <div data-flag>${flagBox(t, can)}</div>
@@ -414,8 +415,9 @@ export function openTask(id) {
       ${can ? `<footer class="ed-foot">
         <button class="btn primary shine" type="submit">${icon('check')}حفظ</button>
         <button class="btn ghost" type="button" data-close>إغلاق</button>
-        ${sup && t.status !== 'ملغاة' ? `<button class="btn ghost push" type="button" data-cancel title="تبقى في السجل ولا تُحسب في الإنجاز">${icon('x')}إلغاء المهمة</button>` : ''}
-        ${sup ? `<button class="btn danger ghost${t.status !== 'ملغاة' ? '' : ' push'}" type="button" data-delete>${icon('trash')}حذف</button>` : ''}
+        ${sup && !t.archived ? `<button class="btn ghost push" type="button" data-archive title="تختفي من كل القوائم وتبقى محفوظة في «الأرشيف»">${icon('archive')}أرشفة</button>` : ''}
+        ${sup && t.status !== 'ملغاة' ? `<button class="btn ghost${t.archived ? ' push' : ''}" type="button" data-cancel title="تبقى في السجل ولا تُحسب في الإنجاز">${icon('x')}إلغاء المهمة</button>` : ''}
+        ${sup ? `<button class="btn danger ghost${t.archived && t.status === 'ملغاة' ? ' push' : ''}" type="button" data-delete>${icon('trash')}حذف</button>` : ''}
       </footer>` : ''}
     </form>`, (panel) => {
     const form = $(panel, 'form');
@@ -434,6 +436,17 @@ export function openTask(id) {
     });
     $(panel, '[data-restore]')?.addEventListener('click', async () => {
       if (await saveTask(t.id, { status: 'لم تبدأ' }, { quiet: true })) { toast(`${t.id} عادت إلى العمل`); openTask(t.id); }
+    });
+    $(panel, '[data-archive]')?.addEventListener('click', async () => {
+      const subs = subsOf(t).length;
+      if (!(await confirmBox('أرشفة المهمة', `تُنقل ${t.id}${subs ? ` ومهامها الفرعية (${subs})` : ''} إلى الأرشيف: تختفي من كل القوائم واللوحات والإحصاءات، وتبقى محفوظة بسجلها ومحادثتها. تسترجعها في أي وقت من صفحة «الأرشيف».`, 'أرشفة'))) return;
+      if (await archiveItem('task', t.id, true)) {
+        closeDrawer();
+        toast(`أُرشفت ${t.id}`, 'info', 6000, { label: 'تراجع', run: () => archiveItem('task', t.id, false) });
+      }
+    });
+    $(panel, '[data-unarchive]')?.addEventListener('click', async () => {
+      if (await archiveItem('task', t.id, false)) { toast(`${t.id} عادت من الأرشيف`); if (findTask(t.id)) openTask(t.id); else closeDrawer(); }
     });
     wireChat(panel, t);
     wireChecklist(panel, t);

@@ -1,4 +1,4 @@
-import { S, saveView, isSup, canEdit, canAdd, isOn, projectOf, store } from '../state.js';
+import { S, saveView, isSup, canEdit, canAdd, isOn, projectOf, store, isArchivedProject } from '../state.js';
 import { esc, STATUS, statusKey, phaseMeta, isLate, isDone, fmtDate, relDue, isCritical, stats, nTasks, debounce } from '../util.js';
 import { icon } from '../icons.js';
 import { taskCard, statusPill, roleBadge, memberTitle, empty, sqRing } from './common.js';
@@ -212,7 +212,7 @@ function projSel(cur) {
   if (!S.projects.length && !S.tasks.some((t) => t.project)) return '';
   return `<label class="sel"><span class="sr">كل المشاريع</span><select data-f="project"><option value="">كل المشاريع</option>
     <option value="-"${cur === '-' ? ' selected' : ''}>بدون مشروع</option>
-    ${S.projects.map((p) => `<option value="${esc(p.id)}"${p.id === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`;
+    ${S.projects.filter((p) => !isArchivedProject(p) || p.id === cur).map((p) => `<option value="${esc(p.id)}"${p.id === cur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`;
 }
 
 function summary() {

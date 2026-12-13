@@ -719,12 +719,11 @@ dialog.modal::backdrop { background: rgba(10, 8, 32, .6); backdrop-filter: blur(
   .stations { grid-template-columns: 1fr; }
   .seg-i span { font-size: 11.5px; flex-direction: column; gap: 2px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-  .write { background-position: 100% 0; }
-  .h100 text { stroke-dashoffset: 0; }
-  .h100 .l1 { fill-opacity: .96; }
-}
+/* the site's «الحركات» switch (html.still) */
+:root.still *, :root.still *::before, :root.still *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+:root.still .write { background-position: 100% 0; }
+:root.still .h100 text { stroke-dashoffset: 0; }
+:root.still .h100 .l1 { fill-opacity: .96; }
 @media print {
   .topbar, .foot, .toolbar, .drawer, .toasts, .mode-banner, .hero-bg { display: none !important; }
   .hero, .page-head { background: #fff; color: #000; }

@@ -25,7 +25,9 @@
   .tk-item span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .tk-item small { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .ticker[data-level="urgent"] .tk-tag { animation: none; } .tk-item { transition: none; } }
+/* the site's «الحركات» switch (html.still) */
+:root.still .ticker[data-level="urgent"] .tk-tag { animation: none; }
+:root.still .tk-item { transition: none; }
 
 /* ---------- «المزيد» */
 .nav-more { position: relative; display: inline-flex; }

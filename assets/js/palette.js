@@ -30,6 +30,7 @@ function pages() {
     { t: 'التوزيع: مهام وأفكار تنتظر القرار', i: 'hand', h: '#/assign', when: isSup },
     { t: 'الإلهام: أفلام وحملات وهويات', i: 'sparkle', h: '#/inspo', when: signed },
     { t: 'أرشيف الأمانة (Drive)', i: 'archive', h: '#/archive', when: signed },
+    { t: 'أرشيف العمل: مهام ومشاريع وأفكار مؤرشفة', i: 'archive', h: '#/archive/work', when: signed },
     { t: 'المتابعة والتذكير (واتساب)', i: 'wa', h: '#/remind', when: isSup },
     { t: 'وضع العرض للأمانة', i: 'screen', h: '#/present', when: signed },
     { t: 'الإعدادات والإشعارات', i: 'sliders', h: '#/settings', when: signed },

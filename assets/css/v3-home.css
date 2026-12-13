@@ -75,8 +75,7 @@ a.member:hover .m-go { transform: translateX(-4px); }
   .member.m-lite .role-ico.lg { width: 40px; height: 40px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sw-layer { display: none; }
-  .page-home .sec-head::after { transition: none; }
-  .metro.glide .train, .metro.glide .ride { transform: none !important; transition: none !important; }
-}
+/* the site's «الحركات» switch (html.still) */
+:root.still .sw-layer { display: none; }
+:root.still .page-home .sec-head::after { transition: none; }
+:root.still .metro.glide .train, :root.still .metro.glide .ride { transform: none !important; transition: none !important; }

@@ -7,7 +7,7 @@
    ===================================================================== */
 import { CONFIG } from './config.js';
 import { api, BACKEND } from './api.js';
-import { S, setSession, store, prefs, isOn, withList } from './state.js';
+import { S, setSession, store, prefs, isOn, withList, motionOn } from './state.js';
 import { $, $$, esc, today, addDays, diffDays, fmtDate, relDue, timeAgo, STATUS, statusKey, nextStatus, isDone, isLate, isCritical, phaseMeta, ALL_PHASES, linkify, roleColor, isoOf, nTasks, debounce, campaignPosition, WEEKDAYS } from './util.js';
 import { icon } from './icons.js';
 import { toast, modal, confirmBox } from './ui.js';
@@ -57,7 +57,8 @@ const OFFLINE = ['offline', 'http', 'bad_reply'];
 const SHEET_RE = /^#\/(t|new|note)(\/|$)/;
 const ALIAS = { suggest: 'me', library: 'me' }; // links from notifications
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+// the app's «الحركة» switch decides, like the site (see state.js)
+const reduced = { get matches() { return !motionOn(); } };
 
 /* ------------------------------------------------------------------ helpers */
 // every call from the app says so (the activity log shows web / app / offline)
@@ -256,7 +257,7 @@ function take(d) {
   const was = M.version;
   Object.assign(M, {
     // cancelled tasks stay in the database but leave the lists
-    tasks: (d.tasks || []).filter((t) => t.status !== 'ملغاة'), pub: (d.pub || []).filter((t) => t.status !== 'ملغاة'), projects: d.projects || [], suggestNew: d.suggestNew || 0,
+    tasks: (d.tasks || []).filter((t) => t.status !== 'ملغاة' && !t.archived), pub: (d.pub || []).filter((t) => t.status !== 'ملغاة' && !t.archived), projects: d.projects || [], suggestNew: d.suggestNew || 0,
     team: d.team || [], lists: d.lists || M.lists, unread: d.unread ?? 0, announcements: d.announcements || [],
     threads: d.threads || {}, version: d.version || '', savedAt: Date.now(), pushOn: !!d.pushOn, pushKey: d.pushKey || '',
   });
@@ -998,7 +999,7 @@ function meHTML() {
     <h2>${icon('sliders')} المظهر والتنبيه</h2>
     <div class="m-seg wide" role="group" aria-label="المظهر">${[['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'داكن']].map(([k, l]) => `<button type="button" data-set-theme="${k}" class="${th === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <label class="set-tog"><input type="checkbox" data-pref="sound" ${prefs.get('sound') ? 'checked' : ''}><span>صوت التنبيه<small>نغمة قصيرة عند وصول تنبيه والتطبيق مفتوح</small></span></label>
-    <label class="set-tog"><input type="checkbox" data-pref="motion" ${prefs.get('motion') ? 'checked' : ''}><span>الحركة والاحتفال<small>تأثير ذهبي عند إنجاز مهمة</small></span></label>
+    <label class="set-tog"><input type="checkbox" data-pref="motion" ${prefs.get('motion') ? 'checked' : ''}><span>الحركة والاحتفال<small>الانتقالات، وتأثير ذهبي عند إنجاز مهمة</small></span></label>
   </section>
   <section class="m-card m-links">
     <button type="button" data-tour>${icon('help')}<span>جولة تعريفية: شرح كل الميزات</span></button>

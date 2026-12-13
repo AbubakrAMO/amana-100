@@ -8,6 +8,7 @@ export const S = {
   version: '',
   tasks: [], // members: only their own tasks (the server filters); supervisors: everything
   cancelled: [], // «ملغاة»: kept apart so no count or board includes them
+  archived: [], // archived tasks: out of every list and count, restorable from «الأرشيف»
   pub: [], // every task without names or titles: totals, progress and the campaign route for everyone
   projects: [], // [{ id, name, descr, color, owner, status, sort }]
   suggestNew: 0, // supervisors: suggestions waiting for a reply
@@ -50,6 +51,9 @@ export const isMember = () => S.scope === 'full' && S.me?.role === 'member';
 /** tasks to count for totals / progress / route: every task (anonymous for non-supervisors) */
 export const statTasks = () => (isSup() || !S.pub.length ? S.tasks : S.pub);
 export const projectOf = (id) => S.projects.find((p) => p.id === id) || null;
+/** archived projects (status «مؤرشف») leave lists and pickers; projectOf still finds them */
+export const isArchivedProject = (p) => !!p && (p.status === 'مؤرشف' || !!p.archived);
+export const liveProjects = () => S.projects.filter((p) => !isArchivedProject(p));
 /** co-assignees: «مشاركون» column, names separated by «،» */
 export const withList = (t) => String(t?.with || '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
 export const isOn = (t, name) => !!name && (t.assignee === name || withList(t).includes(name));
@@ -64,6 +68,18 @@ export const canAdd = () => S.scope === 'full' && !!S.me && S.me.role !== 'clien
 const PREF_DEFAULT = { sound: true, desk: true, motion: true };
 export const prefs = {
   get: (k) => ({ ...PREF_DEFAULT, ...read('a100.prefs', {}) })[k],
-  set: (k, v) => write('a100.prefs', { ...PREF_DEFAULT, ...read('a100.prefs', {}), [k]: v }),
+  set: (k, v) => {
+    write('a100.prefs', { ...PREF_DEFAULT, ...read('a100.prefs', {}), [k]: v });
+    if (k === 'motion') applyMotion();
+  },
 };
+/** motion follows the site's own «الحركات» switch (on by default), not the OS «reduce motion» setting:
+ *  many Windows machines ship with animations off, which silenced the whole site on desktop.
+ *  html.still is what the CSS listens to; 'a100:motion' tells running effects to start or stop. */
+export const motionOn = () => prefs.get('motion') !== false;
+export function applyMotion() {
+  document.documentElement.classList.toggle('still', !motionOn());
+  document.dispatchEvent(new CustomEvent('a100:motion', { detail: { on: motionOn() } }));
+}
+document.documentElement.classList.toggle('still', !motionOn());
 export const store = { read, write };

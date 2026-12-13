@@ -134,6 +134,5 @@ button.sub-row:hover { border-color: var(--sa); }
   .proj-hero { width: 100%; }
   .toolbar .push { margin-inline-start: 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .fold, .tree-row { transition: none; }
-}
+/* the site's «الحركات» switch (html.still) */
+:root.still .fold, :root.still .tree-row { transition: none; }

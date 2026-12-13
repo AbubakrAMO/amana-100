@@ -10,10 +10,8 @@ function apply(d) {
   const prevTop = S.activity[0]?.at || '';
   S.version = d.version;
   // public visitors get no task details; members get their own; supervisors everything
-  const all = d.scope === 'full' ? d.tasks || [] : [];
-  S.tasks = all.filter((t) => t.status !== 'ملغاة');
-  S.cancelled = all.filter((t) => t.status === 'ملغاة');
-  S.pub = (d.pub || d.tasks || []).filter((t) => t.status !== 'ملغاة');
+  split(d.scope === 'full' ? d.tasks || [] : []);
+  S.pub = (d.pub || d.tasks || []).filter((t) => t.status !== 'ملغاة' && !t.archived);
   S.projects = d.projects || [];
   S.suggestNew = d.suggestNew || 0;
   S.team = d.team || [];
@@ -145,13 +143,27 @@ export async function changePassword({ forced = false, old = '' } = {}) {
 }
 
 /* ---------- tasks ---------- */
+/** the work, «الملغاة» and the archive: archived tasks leave everything, cancelled ones leave the boards */
+function split(all) {
+  S.archived = all.filter((t) => t.archived);
+  const live = all.filter((t) => !t.archived);
+  S.tasks = live.filter((t) => t.status !== 'ملغاة');
+  S.cancelled = live.filter((t) => t.status === 'ملغاة');
+}
 /** a task moves between the work and «الملغاة» when its status changes */
 export function repartition() {
-  const all = [...S.tasks, ...(S.cancelled || [])];
-  S.tasks = all.filter((t) => t.status !== 'ملغاة');
-  S.cancelled = all.filter((t) => t.status === 'ملغاة');
+  split([...S.tasks, ...(S.cancelled || []), ...(S.archived || [])]);
 }
-export const findTask = (id) => S.tasks.find((x) => x.id === id) || (S.cancelled || []).find((x) => x.id === id);
+export const findTask = (id) => S.tasks.find((x) => x.id === id) || (S.cancelled || []).find((x) => x.id === id) || (S.archived || []).find((x) => x.id === id);
+
+/** archive or restore (supervisors): a task with its subtasks, a project with its tasks, or an idea */
+export async function archiveItem(kind, id, on = true) {
+  setSync('saving');
+  const r = await act('archive', { kind, id, on }, { reload: false });
+  if (!r) { setSync('error'); return false; }
+  await refresh();
+  return true;
+}
 
 export async function saveTask(id, patch, { force = false, quiet = false } = {}) {
   const t = findTask(id);

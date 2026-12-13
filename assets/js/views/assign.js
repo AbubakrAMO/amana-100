@@ -229,7 +229,7 @@ function paint() {
 }
 async function loadIdeas() {
   const r = await act('mind', {}, { reload: false, quiet: true });
-  A.ideas = r?.ideas || [];
+  A.ideas = (r?.ideas || []).filter((d) => !d.archived);
   paint();
 }
 

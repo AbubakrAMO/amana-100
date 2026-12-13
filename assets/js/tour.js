@@ -8,6 +8,7 @@
    ===================================================================== */
 import { icon } from './icons.js';
 import { esc } from './util.js';
+import { motionOn } from './state.js';
 
 const PAD = 6; // space around the highlighted element
 const GAP = 14; // between the element and the card
@@ -36,7 +37,7 @@ export function startTour(id, who, all) {
   let target = null;
   let raf = 0;
   const back = document.activeElement;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = !motionOn();
 
   const root = document.createElement('div');
   root.className = 'tour';

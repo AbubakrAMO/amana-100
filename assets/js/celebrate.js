@@ -1,12 +1,11 @@
 // Gold burst when a task is done, plus a soft chime for new notifications.
-// Both respect the visitor's settings (reduced motion, sound off).
-import { prefs } from './state.js';
+// Both respect the visitor's settings (the site's «الحركات» switch, sound off).
+import { motionOn } from './state.js';
 
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const COLORS = ['#f0d47c', '#d9b04a', '#fff3bf', '#e6c35c', '#2ee6d6', '#7fb2ff', '#ff8f6b'];
 
 export function burst(x = innerWidth / 2, y = innerHeight / 2, { count = 64, power = 1 } = {}) {
-  if (reduce.matches || prefs.get('motion') === false) return;
+  if (!motionOn()) return;
   const c = document.createElement('canvas');
   const dpr = Math.min(2, devicePixelRatio || 1);
   c.width = innerWidth * dpr;

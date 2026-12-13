@@ -1,5 +1,5 @@
 // «الخريطة الذهنية»: brainstorm canvas (HTML nodes over an SVG link layer) with the work tree auto-laid-out RTL
-import { S, isSup, isOn, projectOf, canAdd, store } from '../state.js';
+import { S, isSup, isOn, projectOf, canAdd, store, isArchivedProject } from '../state.js';
 import { act } from '../actions.js';
 import { esc, statusKey, phaseMeta, clamp, isLate, nTasks, ALL_PHASES } from '../util.js';
 import { icon } from '../icons.js';
@@ -87,7 +87,7 @@ function buildModel() {
     }
     // projects first (by sort), then phase groups in campaign order, then «بدون مشروع»
     const groups = new Map();
-    const projs = f.project === 'none' ? [] : S.projects.filter((p) => !f.project || p.id === f.project)
+    const projs = f.project === 'none' ? [] : S.projects.filter((p) => (!f.project || p.id === f.project) && !isArchivedProject(p))
       .slice().sort((a, b) => (+a.sort || 0) - (+b.sort || 0) || String(a.name).localeCompare(String(b.name), 'ar'));
     for (const p of projs) {
       const has = top.some((t) => t.project === p.id);
@@ -711,7 +711,10 @@ async function load(quiet = false) {
   if (r) {
     let pos = r.pos || {};
     if (Array.isArray(pos)) pos = Object.fromEntries(pos.map((p) => [p.ref, { x: p.x, y: p.y }]));
-    M.data = { ideas: Array.isArray(r.ideas) ? r.ideas : [], links: Array.isArray(r.links) ? r.links : [], pos: { ...pos } };
+    // archived ideas stay in «الأرشيف»
+    const ideas = Array.isArray(r.ideas) ? r.ideas.filter((d) => !d.archived) : [];
+    const gone = new Set((r.ideas || []).filter((d) => d.archived).map((d) => `i:${d.id}`));
+    M.data = { ideas, links: Array.isArray(r.links) ? r.links.filter((l) => !gone.has(l.a) && !gone.has(l.b)) : [], pos: { ...pos } };
     for (const [ref, p] of M.pending) M.data.pos[ref] = p;
     M.failed = false;
   } else if (!M.loaded) M.failed = true;

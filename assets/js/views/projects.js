@@ -1,8 +1,8 @@
-import { S, isSup, canEdit, canAdd, statTasks, projectOf, hooks } from '../state.js';
+import { S, isSup, canEdit, canAdd, statTasks, projectOf, hooks, isArchivedProject, liveProjects } from '../state.js';
 import { esc, fmtDate, stats, nTasks, isLate, isDone } from '../util.js';
 import { icon } from '../icons.js';
 import { modal, confirmBox, toast } from '../ui.js';
-import { act } from '../actions.js';
+import { act, archiveItem } from '../actions.js';
 import { statusPill, roleBadge, memberTitle, empty, sqRing, statusStack } from './common.js';
 import { newTask } from './editor.js';
 import { projChip, treeRows, foldBtn, toggleFold, setFold, subsOf, depthOf } from './tasks.js';
@@ -16,9 +16,11 @@ const pColor = (p) => esc(p?.color || '#b9b2f0');
 const pStatus = (s) => `<span class="pill st-${PKEY[s] || 'todo'}"><i></i>${esc(s || 'نشط')}</span>`;
 const byDue = (a, b) => (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : a.id.localeCompare(b.id, 'en', { numeric: true });
 
+/** tasks of a project: an archived project shows the tasks archived with it */
+const poolFor = (id, base) => (isArchivedProject(projectOf(id)) ? [...base, ...(S.archived || [])] : base);
 /** totals for a project from every task (anonymous for members), plus the due-date span */
 function figures(id) {
-  const all = statTasks().filter((t) => (id === '' ? !t.project : t.project === id));
+  const all = poolFor(id, statTasks()).filter((t) => (id === '' ? !t.project : t.project === id));
   const s = stats(all);
   const dues = all.map((t) => t.due).filter(Boolean).sort();
   return { all, s, from: dues[0] || '', to: dues[dues.length - 1] || '' };
@@ -65,9 +67,22 @@ async function deleteProject(p) {
   hooks.rerender({ soft: true });
   return true;
 }
+/** a project goes to the archive with its tasks, and comes back with them */
+async function archiveProject(p, on) {
+  if (on) {
+    const n = S.tasks.filter((t) => t.project === p.id).length + (S.cancelled || []).filter((t) => t.project === p.id).length;
+    if (!await confirmBox('أرشفة المشروع', `يُنقل «${p.name}» إلى الأرشيف${n ? ` مع ${nTasks(n)} فيه` : ''}: يختفي من القوائم واللوحات والإحصاءات، ويبقى محفوظاً كما هو. عند استرجاعه ترجع معه مهامه.`, 'أرشفة')) return false;
+  }
+  if (!await archiveItem('project', p.id, on)) return false;
+  if (on) toast(`أُرشف المشروع «${p.name}»`, 'info', 6000, { label: 'تراجع', run: () => archiveItem('project', p.id, false) });
+  else toast(`عاد المشروع «${p.name}» من الأرشيف`);
+  return true;
+}
 function wireAdmin(root) {
   root.addEventListener('click', async (e) => {
     if (e.target.closest('[data-proj-new]')) { const p = await editProject(); if (p) location.hash = `#/project/${encodeURIComponent(p.id)}`; return; }
+    const ar = e.target.closest('[data-proj-arch]');
+    if (ar) { const p = projectOf(ar.dataset.projArch); if (p) archiveProject(p, ar.dataset.on !== '0'); return; }
     const ed = e.target.closest('[data-proj-edit]');
     if (ed) { const p = projectOf(ed.dataset.projEdit); if (p) editProject(p); return; }
     const del = e.target.closest('[data-proj-del]');
@@ -86,7 +101,9 @@ function projCard(p, sup) {
     <header>
       <a class="proj-name" href="#/project/${encodeURIComponent(p.id)}"><h3>${esc(p.name)}</h3></a>
       ${pStatus(p.status)}
-      ${sup ? `<span class="proj-tools"><button type="button" class="icon-btn" data-proj-edit="${esc(p.id)}" title="تعديل المشروع" aria-label="تعديل المشروع">${icon('edit')}</button><button type="button" class="icon-btn" data-proj-del="${esc(p.id)}" title="حذف المشروع" aria-label="حذف المشروع">${icon('trash')}</button></span>` : ''}
+      ${sup ? `<span class="proj-tools"><button type="button" class="icon-btn" data-proj-edit="${esc(p.id)}" title="تعديل المشروع" aria-label="تعديل المشروع">${icon('edit')}</button>${isArchivedProject(p)
+        ? `<button type="button" class="icon-btn" data-proj-arch="${esc(p.id)}" data-on="0" title="استرجاع من الأرشيف" aria-label="استرجاع المشروع من الأرشيف">${icon('undo')}</button>`
+        : `<button type="button" class="icon-btn" data-proj-arch="${esc(p.id)}" title="أرشفة المشروع مع مهامه" aria-label="أرشفة المشروع">${icon('archive')}</button>`}<button type="button" class="icon-btn" data-proj-del="${esc(p.id)}" title="حذف المشروع" aria-label="حذف المشروع">${icon('trash')}</button></span>` : ''}
     </header>
     ${p.descr ? `<p class="proj-descr">${esc(p.descr)}</p>` : ''}
     <div class="proj-prog">${sqRing(f.s.pct, 'sm')}<div><p class="proj-counts">${f.s.total ? counts(f.s) : 'لا مهام بعد'}</p>${f.s.total ? statusStack(f.all) : ''}</div></div>
@@ -101,28 +118,31 @@ export const projects = {
   private: true,
   render() {
     const sup = isSup();
-    const list = S.projects.filter((p) => !fStatus || p.status === fStatus);
+    // «الكل» is everything but the archive; archived projects have their own tab
+    const list = S.projects.filter((p) => (fStatus ? p.status === fStatus : !isArchivedProject(p)));
     const none = figures('');
     const all = statTasks();
     const active = S.projects.filter((p) => p.status === 'نشط').length;
+    const live = liveProjects().length;
     return `
     <section class="page-head">
       <div class="wrap ph-in">
         <div>
           <span class="eyebrow"><b>${icon('folder')}</b>المشاريع</span>
           <h1>مشاريع الحملة</h1>
-          <p>${S.projects.length} مشروع · ${active} نشط · ${nTasks(all.filter((t) => t.project).length)} داخل المشاريع</p>
+          <p>${live} مشروع · ${active} نشط · ${nTasks(all.filter((t) => t.project).length)} داخل المشاريع${live < S.projects.length ? ` · <a href="#/archive" class="muted">${S.projects.length - live} في الأرشيف</a>` : ''}</p>
         </div>
         ${sup ? `<button class="btn primary shine" data-proj-new>${icon('plus')}مشروع جديد</button>` : ''}
       </div>
     </section>
     <div class="wrap">
       <div class="toolbar">
-        <div class="views" role="tablist" aria-label="حالة المشروع">${['', ...PSTATUS].map((s) => `<button role="tab" aria-selected="${fStatus === s}" data-pf="${esc(s)}"><span>${s || 'الكل'}</span><b class="cnt">${s ? S.projects.filter((p) => p.status === s).length : S.projects.length}</b></button>`).join('')}</div>
+        <div class="views" role="tablist" aria-label="حالة المشروع">${['', ...PSTATUS].map((s) => `<button role="tab" aria-selected="${fStatus === s}" data-pf="${esc(s)}"><span>${s || 'الكل'}</span><b class="cnt">${s ? S.projects.filter((p) => p.status === s).length : live}</b></button>`).join('')}</div>
         ${!sup ? `<p class="view-hint">${icon('eye')}التقدّم محسوب من كل مهام المشروع، وتظهر لك مهامك فيه.</p>` : ''}
       </div>
       ${list.length ? `<div class="proj-grid" data-stagger>${list.map((p) => projCard(p, sup)).join('')}</div>`
-        : empty(S.projects.length ? 'لا مشاريع بهذه الحالة' : `لا مشاريع بعد${sup ? '. أنشئ أول مشروع ليجمع مهامه في مكان واحد' : ''}`, 'folder')}
+        : empty(!S.projects.length ? `لا مشاريع بعد${sup ? '. أنشئ أول مشروع ليجمع مهامه في مكان واحد' : ''}`
+          : !fStatus ? 'كل المشاريع في الأرشيف. تجدها في تبويب «مؤرشف» أو صفحة «الأرشيف».' : 'لا مشاريع بهذه الحالة', 'folder')}
       ${none.s.total ? `<a class="proj-none" href="#/tasks" data-noproj>${icon('list')}<span><b>بدون مشروع</b> ${nTasks(none.s.total)} · ${none.s.done} منجزة</span>${icon('arrow')}</a>` : ''}
     </div>`;
   },
@@ -156,7 +176,7 @@ function ghosts(t, d) {
   return subsOf(t).filter((x) => !x.live).map((x) => `<li class="tree-li ghost" style="--d:${d + 1}"><div class="tree-row ro-row"><span class="fold-sp">${icon('corner')}</span>${statusPill(x.status)}<span class="tid">${esc(x.id)}</span><span class="tree-t">${esc(x.title)}</span><span class="who">${esc(x.assignee)}</span><span class="tree-due">${x.due ? fmtDate(x.due) : '—'}</span></div></li>`).join('');
 }
 function tree(id, sup) {
-  const list = S.tasks.filter((t) => t.project === id);
+  const list = poolFor(id, S.tasks).filter((t) => t.project === id);
   if (!list.length) return empty(sup ? 'لا مهام في هذا المشروع بعد' : 'لا مهام لك في هذا المشروع', 'tree');
   const rows = treeRows(list, byDue);
   return `<ul class="ptree" role="tree">${rows.map((r) => row(r, sup) + (r.open ? ghosts(r.t, r.d) : '')).join('')}</ul>`;
@@ -170,7 +190,9 @@ export const project = {
     if (!p) return `<div class="wrap">${empty('المشروع غير موجود أو حُذف', 'folder')}<p class="center"><a class="btn ghost" href="#/projects">${icon('arrow')}كل المشاريع</a></p></div>`;
     const sup = isSup();
     const f = figures(p.id);
-    const parents = S.tasks.filter((t) => t.project === p.id && S.tasks.some((x) => x.parent === t.id)).length;
+    const arch = isArchivedProject(p);
+    const pool = poolFor(p.id, S.tasks);
+    const parents = pool.filter((t) => t.project === p.id && pool.some((x) => x.parent === t.id)).length;
     return `
     <section class="page-head proj-head" style="--pc:${pColor(p)}">
       <div class="wrap ph-in">
@@ -184,9 +206,11 @@ export const project = {
       </div>
     </section>
     <div class="wrap">
+      ${arch ? `<p class="ed-cancelled ed-archived proj-arch">${icon('archive')}<span>هذا المشروع <b>مؤرشف</b> مع مهامه: لا يظهر في القوائم ولا اللوحات ولا يُحسب في الإنجاز.</span>${sup ? `<button type="button" class="btn ghost sm" data-proj-arch="${esc(p.id)}" data-on="0">${icon('undo')}استرجاع من الأرشيف</button>` : ''}</p>` : ''}
       <div class="toolbar">
-        ${sup ? `<button class="btn primary sm" data-proj-add>${icon('plus')}إضافة مهمة للمشروع</button>
-          <button class="btn ghost sm" data-proj-edit="${esc(p.id)}">${icon('edit')}تعديل المشروع</button>` : ''}
+        ${sup && !arch ? `<button class="btn primary sm" data-proj-add>${icon('plus')}إضافة مهمة للمشروع</button>` : ''}
+        ${sup ? `<button class="btn ghost sm" data-proj-edit="${esc(p.id)}">${icon('edit')}تعديل المشروع</button>` : ''}
+        ${sup && !arch ? `<button class="btn ghost sm" data-proj-arch="${esc(p.id)}" title="يختفي المشروع ومهامه من القوائم ويبقى محفوظاً">${icon('archive')}أرشفة المشروع</button>` : ''}
         ${parents ? `<button class="btn ghost sm" data-fold-all="1">${icon('tree')}طيّ الكل</button><button class="btn ghost sm" data-fold-all="0">فتح الكل</button>` : ''}
         <a class="btn ghost sm push" href="#/tasks" data-proj-filter="${esc(p.id)}">${icon('board')}في لوحة المهام</a>
       </div>
