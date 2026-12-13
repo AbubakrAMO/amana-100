@@ -86,6 +86,13 @@ const P = {
   zoomout: '<circle cx="10.5" cy="10.5" r="7"/><path d="m21 21-5.5-5.5M7.5 10.5h6"/>',
   fit: '<path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><rect x="8" y="8" width="8" height="8"/>',
   filter: '<path d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/>',
+  orbit: '<circle cx="12" cy="12" r="4.5"/><path d="M5.2 15.6C2.4 17.6 1.2 19.4 2 20.3c1.4 1.6 7.4-1.2 13.3-6.3S24.4 4.4 23 2.8c-.8-.9-2.9-.4-5.6 1.1"/>',
+  star: '<path d="m12 2.5 2.8 6.4 6.7.6-5.1 4.5 1.5 6.7L12 17.2l-5.9 3.5 1.5-6.7-5.1-4.5 6.7-.6z"/>',
+  image: '<rect x="3" y="4" width="18" height="16"/><circle cx="9" cy="9.5" r="1.8"/><path d="m21 16-5.5-5.5L5 21"/>',
+  archive: '<rect x="2.5" y="3.5" width="19" height="5"/><path d="M4 8.5V20.5h16V8.5M9.5 12.5h5"/>',
+  rocket: '<path d="M12 2.5c3.5 2.3 5 6 4.5 10.5L14 16h-4l-2.5-3C7 8.5 8.5 4.8 12 2.5z"/><circle cx="12" cy="9" r="1.8"/><path d="M7.5 13 4.5 16l1 3.5L10 16M16.5 13l3 3-1 3.5L14 16M10.5 19.5 12 22l1.5-2.5"/>',
+  shuffle: '<path d="M3 6h4l10 12h4M3 18h4l3-3.6M14 9.6 17 6h4M18 3l3 3-3 3M18 15l3 3-3 3"/>',
+  cancel: '<circle cx="12" cy="12" r="9.5"/><path d="m5.3 5.3 13.4 13.4"/>',
 };
 
 export function icon(name, cls = '') {

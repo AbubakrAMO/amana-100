@@ -41,7 +41,7 @@ export function taskCard(t, { showWho = true, drag = true } = {}) {
     </header>
     <h4>${esc(t.title)}</h4>
     <footer>
-      ${showWho ? `<span class="who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}${co.length ? `<b class="co" title="مشاركون: ${esc(co.join('، '))}">+${co.length}</b>` : ''}</span>` : `${statusPill(t.status)}${co.length ? `<b class="co" title="مشاركون: ${esc(co.join('، '))}">+${co.length}</b>` : ''}`}
+      ${showWho && !t.assignee ? `<span class="who open">${icon('hand')}بانتظار التوزيع</span>` : ''}${showWho && t.assignee ? `<span class="who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}${co.length ? `<b class="co" title="مشاركون: ${esc(co.join('، '))}">+${co.length}</b>` : ''}</span>` : ''}${showWho ? '' : `${statusPill(t.status)}${co.length ? `<b class="co" title="مشاركون: ${esc(co.join('، '))}">+${co.length}</b>` : ''}`}
       ${meta ? `<span class="tmeta">${meta}</span>` : ''}
       <span class="due${late ? ' late' : ''}" title="موعد التسليم ${fmtDate(t.due)}">${icon('clock')}${relDue(t)}</span>
     </footer>

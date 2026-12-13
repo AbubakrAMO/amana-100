@@ -21,6 +21,9 @@ import { settings } from './views/settings.js';
 import { openTask, newTask } from './views/editor.js';
 import { projects, project } from './views/projects.js';
 import { mind } from './views/mind.js';
+import { space } from './views/space.js';
+import { assign, waitingCount } from './views/assign.js';
+import { inspo, archive } from './views/media.js';
 import { suggest } from './views/suggest.js';
 import { library } from './views/library.js';
 import { log } from './views/log.js';
@@ -31,7 +34,7 @@ import { siteSteps } from './tour-steps.js';
 const ROUTES = {
   '': home, tasks, me, p: person, team, calendar, approvals, admin, login: loginView,
   notes: notesView, timeline, reports, present, remind, settings,
-  projects, project, mind, suggest, library, log,
+  projects, project, mind, suggest, library, log, space, assign, inspo, archive,
 };
 // main bar + «المزيد» menu (more: true). sup: supervisors only
 const NAV = [
@@ -39,11 +42,15 @@ const NAV = [
   { r: 'me', label: 'مهامي', ico: 'target', priv: true },
   { r: 'tasks', label: 'المهام', ico: 'board', priv: true },
   { r: 'projects', label: 'المشاريع', ico: 'folder', priv: true, also: ['project'] },
-  { r: 'mind', label: 'الخريطة الذهنية', ico: 'tree', priv: true },
+  { r: 'space', label: 'فضاء الأفكار', ico: 'orbit', priv: true },
+  { r: 'assign', label: 'التوزيع', ico: 'hand', sup: true, badge: waitingCount },
   { r: 'team', label: 'الفريق', ico: 'users', also: ['p'] },
   { r: 'calendar', label: 'التقويم', ico: 'calendar', priv: true, more: true },
   { r: 'timeline', label: 'الخط الزمني', ico: 'gantt', priv: true, more: true },
   { r: 'approvals', label: 'الاعتمادات', ico: 'flag', priv: true, more: true },
+  { r: 'mind', label: 'الخريطة الذهنية', ico: 'tree', priv: true, more: true },
+  { r: 'inspo', label: 'الإلهام', ico: 'sparkle', priv: true, more: true },
+  { r: 'archive', label: 'الأرشيف', ico: 'archive', priv: true, more: true },
   { r: 'library', label: 'المكتبة', ico: 'book', priv: true, more: true },
   { r: 'suggest', label: 'الاقتراحات', ico: 'bulb', priv: true, more: true, badge: () => (isSup() ? S.suggestNew : 0) },
   { r: 'reports', label: 'التقارير', ico: 'chart', sup: true, more: true },

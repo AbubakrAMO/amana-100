@@ -7,9 +7,9 @@ import { statusPill, roleBadge, memberTitle, empty, sqRing, statusStack } from '
 import { newTask } from './editor.js';
 import { projChip, treeRows, foldBtn, toggleFold, setFold, subsOf, depthOf } from './tasks.js';
 
-const PSTATUS = ['نشط', 'مكتمل', 'مؤرشف'];
+const PSTATUS = ['نشط', 'مكتمل', 'مؤرشف', 'ملغي'];
 const COLORS = ['#2ee6d6', '#7fb2ff', '#ff8f6b', '#ffd166', '#d79cff', '#b9b2f0', '#0aabc5', '#303085', '#34d399', '#ff7a6b'];
-const PKEY = { 'نشط': 'prog', 'مكتمل': 'done', 'مؤرشف': 'todo' };
+const PKEY = { 'نشط': 'prog', 'مكتمل': 'done', 'مؤرشف': 'todo', 'ملغي': 'cancel' };
 let fStatus = ''; // '' = every status
 
 const pColor = (p) => esc(p?.color || '#b9b2f0');

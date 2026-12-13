@@ -60,6 +60,10 @@ export const STATUS = [
 export const statusKey = (s) => (STATUS.find((x) => x.name === s) || STATUS[0]).k;
 export const nextStatus = (s) => { const i = STATUS.findIndex((x) => x.name === s); return STATUS[Math.min(STATUS.length - 1, i + 1)].name; };
 export const isDone = (t) => t.status === 'منجزة';
+export const CANCELLED = 'ملغاة';
+export const isCancelled = (t) => t?.status === CANCELLED;
+/** label for a task that has no owner yet */
+export const OPEN_WHO = 'بانتظار التوزيع';
 export const isLate = (t, ref = today()) => !isDone(t) && !!t.due && t.due < ref;
 export const isCritical = (t) => String(t.priority || '').startsWith('1');
 

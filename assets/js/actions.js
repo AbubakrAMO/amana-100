@@ -10,8 +10,10 @@ function apply(d) {
   const prevTop = S.activity[0]?.at || '';
   S.version = d.version;
   // public visitors get no task details; members get their own; supervisors everything
-  S.tasks = d.scope === 'full' ? d.tasks || [] : [];
-  S.pub = d.pub || d.tasks || [];
+  const all = d.scope === 'full' ? d.tasks || [] : [];
+  S.tasks = all.filter((t) => t.status !== 'ملغاة');
+  S.cancelled = all.filter((t) => t.status === 'ملغاة');
+  S.pub = (d.pub || d.tasks || []).filter((t) => t.status !== 'ملغاة');
   S.projects = d.projects || [];
   S.suggestNew = d.suggestNew || 0;
   S.team = d.team || [];
@@ -143,8 +145,16 @@ export async function changePassword({ forced = false, old = '' } = {}) {
 }
 
 /* ---------- tasks ---------- */
+/** a task moves between the work and «الملغاة» when its status changes */
+export function repartition() {
+  const all = [...S.tasks, ...(S.cancelled || [])];
+  S.tasks = all.filter((t) => t.status !== 'ملغاة');
+  S.cancelled = all.filter((t) => t.status === 'ملغاة');
+}
+export const findTask = (id) => S.tasks.find((x) => x.id === id) || (S.cancelled || []).find((x) => x.id === id);
+
 export async function saveTask(id, patch, { force = false, quiet = false } = {}) {
-  const t = S.tasks.find((x) => x.id === id);
+  const t = findTask(id);
   if (!t) return false;
   const differs = (k) => (typeof patch[k] === 'object' && patch[k] !== null
     ? JSON.stringify(patch[k]) !== JSON.stringify(t[k] ?? [])
@@ -174,6 +184,7 @@ export async function saveTask(id, patch, { force = false, quiet = false } = {})
       return false;
     }
     Object.assign(t, r.task);
+    repartition();
     setSync(MODE === 'demo' ? 'demo' : 'ok');
     S.syncedAt = Date.now();
     if (!quiet) toast(MODE === 'demo' ? 'تم الحفظ (معاينة محلية)' : 'تم الحفظ');

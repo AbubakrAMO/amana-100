@@ -2,7 +2,7 @@ import { S, canEdit, isSup, canAdd, withList, markSeen, projectOf, hooks } from 
 import { esc, phaseMeta, fmtDate, relDue, isLate, linkify, timeAgo, STATUS, today } from '../util.js';
 import { icon } from '../icons.js';
 import { openDrawer, closeDrawer, confirmBox, describeActivity, modal, toast } from '../ui.js';
-import { saveTask, createTask, removeTask, loadThread, sendMessage, adminCall, act } from '../actions.js';
+import { saveTask, createTask, removeTask, loadThread, sendMessage, adminCall, act, findTask } from '../actions.js';
 import { roleBadge, memberTitle, statusPill } from './common.js';
 import { projChip, subsOf, depthOf, descendants } from './tasks.js';
 import { burstFrom } from '../celebrate.js';
@@ -13,6 +13,8 @@ const opts = (list, cur) => list.map((v) => `<option value="${esc(v)}"${v === cu
 const phases = () => (S.lists.phase?.length ? S.lists.phase : [...new Set(S.tasks.map((t) => t.phase))]);
 const priorities = () => (S.lists.priority?.length ? S.lists.priority : ['1 - حرجة', '2 - مهمة', '3 - مقترحة']);
 const people = () => S.team.map((m) => m.name);
+/** owner list for supervisors: «بلا مسؤول» sends the task to «التوزيع» */
+const whoOpts = (cur) => `<option value=""${cur ? '' : ' selected'}>⏳ بلا مسؤول (بانتظار التوزيع)</option>${opts(people(), cur)}`;
 const first = (n) => String(n || '').split(' ')[0];
 
 /** ready-made checklists by kind of work */
@@ -354,7 +356,7 @@ function wireSubs(panel, t) {
 /* ------------------------------------------------------------------ the drawer */
 /** open the side panel for one task (read-only unless the user may edit it) */
 export function openTask(id) {
-  const t = S.tasks.find((x) => x.id === id);
+  const t = findTask(id);
   if (!t) return;
   const can = canEdit(t);
   const sup = isSup();
@@ -374,6 +376,8 @@ export function openTask(id) {
         </div>
       </header>
       ${crumb(t)}
+      ${t.status === 'ملغاة' ? `<p class="ed-cancelled">${icon('x')}<span>هذه المهمة <b>ملغاة</b>: لا تظهر في اللوحات ولا تُحسب في الإنجاز.</span>${sup ? `<button type="button" class="btn ghost sm" data-restore>${icon('undo')}استرجاع</button>` : ''}</p>` : ''}
+      ${!t.assignee && t.status !== 'ملغاة' ? `<p class="ed-open">${icon('hand')}<span>هذه المهمة <b>بانتظار التوزيع</b>${sup ? '. اختر لها مسؤولاً من «المسؤول الرئيسي» أو من صفحة «التوزيع».' : '. سيختار المشرف من ينفّذها.'}</span>${sup ? `<a class="btn ghost sm" href="#/assign">${icon('users')}التوزيع</a>` : ''}</p>` : ''}
       ${can ? `<label class="field big"><span>المهمة</span><textarea name="title" rows="3" required>${esc(t.title)}</textarea></label>`
         : `<h2 class="ed-title">${esc(t.title)}</h2>`}
       <div data-flag>${flagBox(t, can)}</div>
@@ -384,8 +388,8 @@ export function openTask(id) {
       </div>
       <div class="ed-grid">
         <label class="field"><span>المسؤول الرئيسي</span>${sup
-          ? `<select name="assignee">${opts(people(), t.assignee)}</select>`
-          : `<div class="ro who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}</div>`}</label>
+          ? `<select name="assignee">${whoOpts(t.assignee)}</select>`
+          : t.assignee ? `<div class="ro who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}</div>` : `<div class="ro who">${icon('hand')}بانتظار التوزيع</div>`}</label>
         <label class="field"><span>المرحلة</span>${can ? `<select name="phase">${opts(phases(), t.phase)}</select>` : `<div class="ro">${esc(t.phase)}</div>`}</label>
         <label class="field"><span>موعد التسليم</span>${can ? `<input type="date" name="due" value="${esc(t.due)}">` : `<div class="ro">${fmtDate(t.due, true)} · ${relDue(t)}</div>`}</label>
         <label class="field"><span>موعد النشر</span>${can ? `<input type="date" name="publish" value="${esc(t.publish)}">` : `<div class="ro">${fmtDate(t.publish, true)}</div>`}</label>
@@ -410,7 +414,8 @@ export function openTask(id) {
       ${can ? `<footer class="ed-foot">
         <button class="btn primary shine" type="submit">${icon('check')}حفظ</button>
         <button class="btn ghost" type="button" data-close>إغلاق</button>
-        ${sup ? `<button class="btn danger ghost push" type="button" data-delete>${icon('trash')}حذف</button>` : ''}
+        ${sup && t.status !== 'ملغاة' ? `<button class="btn ghost push" type="button" data-cancel title="تبقى في السجل ولا تُحسب في الإنجاز">${icon('x')}إلغاء المهمة</button>` : ''}
+        ${sup ? `<button class="btn danger ghost${t.status !== 'ملغاة' ? '' : ' push'}" type="button" data-delete>${icon('trash')}حذف</button>` : ''}
       </footer>` : ''}
     </form>`, (panel) => {
     const form = $(panel, 'form');
@@ -418,6 +423,17 @@ export function openTask(id) {
       if (await confirmBox('حذف المهمة', `ستُحذف المهمة ${t.id} ومحادثتها نهائياً.`, 'حذف', true)) {
         if (await removeTask(t.id)) closeDrawer();
       }
+    });
+    $(panel, '[data-cancel]')?.addEventListener('click', async () => {
+      if (!(await confirmBox('إلغاء المهمة', `تُنقل ${t.id} إلى «الملغاة»: تبقى محفوظة بسجلها ومحادثتها، ولا تظهر في اللوحات ولا تُحسب في الإنجاز. تقدر تسترجعها في أي وقت من صفحة «التوزيع».`, 'إلغاء المهمة'))) return;
+      const prev = t.status;
+      if (await saveTask(t.id, { status: 'ملغاة' }, { quiet: true })) {
+        closeDrawer();
+        toast(`${t.id} أُلغيت`, 'info', 6000, { label: 'تراجع', run: () => saveTask(t.id, { status: prev }, { quiet: true }) });
+      }
+    });
+    $(panel, '[data-restore]')?.addEventListener('click', async () => {
+      if (await saveTask(t.id, { status: 'لم تبدأ' }, { quiet: true })) { toast(`${t.id} عادت إلى العمل`); openTask(t.id); }
     });
     wireChat(panel, t);
     wireChecklist(panel, t);
@@ -517,7 +533,8 @@ export function newTask(preset = {}) {
       ${preset.parent ? `${crumb({ parent: preset.parent, parentTitle: par?.title || '' }, false)}<input type="hidden" name="parent" value="${esc(preset.parent)}">` : ''}
       <label class="field big"><span>المهمة</span><textarea name="title" rows="3" required placeholder="مثال: تصميم بطاقة تهنئة اليوم الوطني للمنصات" autofocus></textarea></label>
       <div class="ed-grid">
-        <label class="field"><span>المسؤول</span>${sup ? `<select name="assignee">${opts(people(), preset.assignee || par?.assignee || S.me.name)}</select>` : `<div class="ro who">${roleBadge(S.me.title, 'xs')}${esc(S.me.name)}</div>`}</label>
+        <label class="field"><span>المسؤول</span>${sup ? `<select name="assignee">${whoOpts(preset.open ? '' : preset.assignee || par?.assignee || S.me.name)}</select>`
+          : `<div class="ro who">${roleBadge(S.me.title, 'xs')}${esc(S.me.name)}</div><span class="check sm"><input type="checkbox" name="open" value="1" id="new-open"><label for="new-open">بلا مسؤول: أرسلها للمشرف ليوزّعها</label></span>`}</label>
         <label class="field"><span>المرحلة</span><select name="phase">${opts(P, guess)}</select></label>
         <label class="field"><span>موعد التسليم</span><input type="date" name="due" value="${esc(preset.due || par?.due || '')}"></label>
         <label class="field"><span>موعد النشر</span><input type="date" name="publish"></label>
@@ -531,7 +548,7 @@ export function newTask(preset = {}) {
       ${sup ? withBlock({ assignee: preset.assignee || par?.assignee || S.me.name, with: '' }, true) : ''}
       <label class="field"><span>ملاحظات</span><textarea name="notes" rows="2"></textarea></label>
       ${sup ? supNoteBlock({ supNote: '' }, true) : ''}
-      <p class="hint">${icon('bell')}تأخذ المهمة رقماً تلقائياً حسب المرحلة، ويصل المسؤول تنبيه بها فوراً.</p>
+      <p class="hint">${icon('bell')}تأخذ المهمة رقماً تلقائياً حسب المرحلة، ويصل المسؤول تنبيه بها فوراً.${sup ? ' اتركها «بلا مسؤول» لتوزّعها لاحقاً من صفحة «التوزيع».' : ''}</p>
       <footer class="ed-foot"><button class="btn primary shine" type="submit">${icon('plus')}إضافة المهمة</button><button class="btn ghost" type="button" data-close>إلغاء</button></footer>
     </form>`, (panel) => {
     const form = $(panel, 'form');
@@ -553,6 +570,7 @@ export function newTask(preset = {}) {
       if (!String(f.title || '').trim()) { form.title.focus(); return; }
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
+      if (f.open) f.open = true;
       const t = await createTask({ ...f, title: f.title.trim(), status: 'لم تبدأ', ...(tpl ? { checklist: TEMPLATES[tpl].map((x) => ({ t: x, d: false })) } : {}) });
       btn.disabled = false;
       if (t) closeDrawer();

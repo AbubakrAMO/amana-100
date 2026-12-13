@@ -248,7 +248,10 @@ function board(list) {
 function people(list) {
   const sup = isSup();
   return `<p class="view-hint">${icon(sup ? 'grip' : 'eye')}${sup ? 'اسحب أي بطاقة إلى عمود موظف آخر لإعادة الإسناد. التوزيع يتغيّر للجميع فوراً.' : 'توزيع المهام على الفريق. إعادة الإسناد للمشرفين.'}</p>
-  <div class="board people-board">${S.team.map((m) => {
+  <div class="board people-board">${list.some((t) => !t.assignee) ? `<section class="col open-col">
+      <header>${icon('hand')}<h3>بانتظار التوزيع<small>${sup ? 'اسحبها إلى موظف أو وزّعها من «التوزيع»' : 'يختار لها المشرف مسؤولاً'}</small></h3>${sup ? `<a class="btn ghost sm" href="#/assign">التوزيع</a>` : ''}</header>
+      <div class="col-body">${list.filter((t) => !t.assignee).map((t) => card(t, { showWho: false, drag: sup })).join('')}</div>
+    </section>` : ''}${S.team.map((m) => {
     const col = list.filter((t) => t.assignee === m.name);
     const all = S.tasks.filter((t) => t.assignee === m.name);
     const pct = all.length ? Math.round((all.filter(isDone).length / all.length) * 100) : 0;
@@ -269,7 +272,7 @@ function table(list) {
       return `<tr class="${isLate(t) ? 'late' : ''}${isDone(t) ? ' done' : ''}${d ? ' sub' : ''}" data-open="${esc(t.id)}" tabindex="0" style="--d:${d}">
         <td><span class="tid" style="--c:${p.color}">${esc(t.id)}</span></td>
         <td class="t-title"><div class="tt-in">${n ? foldBtn(t.id, open, n) : d ? `<span class="fold-sp">${icon('corner')}</span>` : ''}<div>${esc(t.title)}${extra ? `<span class="tc-extra">${extra}</span>` : ''}${t.notes ? `<small>${esc(t.notes.slice(0, 80))}</small>` : ''}</div></div></td>
-        <td><span class="who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}</span></td>
+        <td>${t.assignee ? `<span class="who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}</span>` : `<span class="who open">${icon('hand')}بانتظار التوزيع</span>`}</td>
         <td><span class="phase-chip" style="--c:${p.color}">${esc(p.short)}</span></td>
         <td>${isCritical(t) ? '<span class="prio">حرجة</span>' : esc(String(t.priority).replace(/^\d\s*-\s*/, ''))}</td>
         <td class="nowrap">${fmtDate(t.due)}<small class="${isLate(t) ? 'bad' : ''}">${relDue(t)}</small></td>

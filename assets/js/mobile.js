@@ -255,7 +255,8 @@ function take(d) {
   const before = M.unread;
   const was = M.version;
   Object.assign(M, {
-    tasks: d.tasks || [], pub: d.pub || [], projects: d.projects || [], suggestNew: d.suggestNew || 0,
+    // cancelled tasks stay in the database but leave the lists
+    tasks: (d.tasks || []).filter((t) => t.status !== 'ملغاة'), pub: (d.pub || []).filter((t) => t.status !== 'ملغاة'), projects: d.projects || [], suggestNew: d.suggestNew || 0,
     team: d.team || [], lists: d.lists || M.lists, unread: d.unread ?? 0, announcements: d.announcements || [],
     threads: d.threads || {}, version: d.version || '', savedAt: Date.now(), pushOn: !!d.pushOn, pushKey: d.pushKey || '',
   });
@@ -664,7 +665,7 @@ function row(t, i = 0) {
   const ck = Array.isArray(t.checklist) && t.checklist.length ? `${t.checklist.filter((x) => x.d).length}/${t.checklist.length}` : '';
   const th = M.threads[t.id];
   const ph = phaseMeta(t.phase);
-  const who = !mine(t) ? `<span>${esc(first(t.assignee))}</span>` : '';
+  const who = !t.assignee ? '<span class="open">⏳ بانتظار التوزيع</span>' : !mine(t) ? `<span>${esc(first(t.assignee))}</span>` : '';
   const subs = Array.isArray(t.subs) ? t.subs : [];
   const sb = subs.length ? `<span>${icon('tree')}${subs.filter(isDone).length}/${subs.length}</span>` : '';
   return `<li class="m-task s-${k}${isLate(t) ? ' late' : ''}${t._pending ? ' pend' : ''}${t.flag && !isDone(t) ? ' flag' : ''}" data-id="${esc(t.id)}"${can ? ' data-swipe' : ''} style="--i:${Math.min(i, 12)};--c:${ph.color}">
@@ -1231,7 +1232,7 @@ function taskMainHTML(t) {
   <div class="ms-meta">
     <span class="${isLate(t) ? 'bad' : ''}">${icon('clock')}${esc(relDue(t))}${t.due ? ` · ${esc(fmtDate(t.due, true))}` : ''}</span>
     ${isCritical(t) ? `<span class="bad">${icon('flag')}حرجة</span>` : ''}
-    <span>${avatar(t.assignee, 'xs')}${esc(t.assignee)}${co.length ? ` +${co.length}` : ''}</span>
+    <span>${t.assignee ? `${avatar(t.assignee, 'xs')}${esc(t.assignee)}${co.length ? ` +${co.length}` : ''}` : '⏳ بانتظار التوزيع'}</span>
   </div>
   ${t._new ? `<p class="note">${icon('offline')}<span>حُفظت على جوالك وستُرسل تلقائياً عند الاتصال، وبعدها تقدر تعدّلها وتراسل عليها.</span></p>` : ''}
   ${t.supNote ? `<div class="ro-box"><b>${icon('pin')} ملاحظة المشرف</b><p>${linkify(t.supNote)}</p></div>` : ''}

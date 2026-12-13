@@ -91,12 +91,12 @@ export const api = {
    of the sheet (data/demo.json, never published). Password for everyone: demo
    ====================================================================== */
 const demo = (() => {
-  const KEY = 'a100.demo.v3';
+  const KEY = 'a100.demo.v4';
   let db = null;
   const fail = (code, message) => ({ ok: false, error: code, message });
   const hashId = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-  function seed(d) {
+  function seed(d, v4 = {}) {
     const t0 = today();
     const users = d.team.map((m) => ({ ...m, pw: 'demo', mustChange: false, active: true, lastLogin: '' }));
     const activity = [];
@@ -124,16 +124,28 @@ const demo = (() => {
         { at: at(190), id: sample.id, by: sup, text: 'صباح الخير، أرسلوا لي المسودة الأولى قبل نهاية اليوم.' },
         { at: at(120), id: sample.id, by: sample.assignee, text: 'تمام، المسودة جاهزة تقريبًا وسأرفعها خلال ساعة.' },
       ];
-      return { tasks: d.tasks, approvals: d.approvals, team: d.team, users, activity, chat, ver: String(Date.now()) };
+      return extra({ tasks: d.tasks, approvals: d.approvals, team: d.team, users, activity, chat, ver: String(Date.now()) }, v4, sup);
     }
-    return { tasks: d.tasks, approvals: d.approvals, team: d.team, users, activity, chat: [], ver: String(Date.now()) };
+    return extra({ tasks: d.tasks, approvals: d.approvals, team: d.team, users, activity, chat: [], ver: String(Date.now()) }, v4, sup);
+  }
+  /** v4 preview data: ideas in galaxies, the archive, inspiration and a few tasks waiting for an owner */
+  function extra(db0, v4, sup) {
+    const t0 = today();
+    (v4.openTasks || []).forEach((s, i) => {
+      const letter = LETTER[s.phase] || 'N';
+      const n = Math.max(0, ...db0.tasks.map((x) => (x.id.match(/^([A-Z]+)(\d+)$/) || [])).filter((m) => m[1] === letter).map((m) => +m[2])) + 1;
+      db0.tasks.push({ id: letter + n, phase: s.phase, assignee: '', role: '', title: s.title, priority: s.priority, due: addDays(t0, 5 + i * 2), publish: '', needs: '', status: 'لم تبدأ', notes: s.notes || '', supNote: '', with: '', createdBy: sup });
+    });
+    return { ...db0, ideas: v4.ideas || [], links: v4.links || [], projects: [],
+      resources: (v4.resources || []).map((r, i) => ({ id: i + 1, by: 'ابوبكر محسن', at: new Date(Date.now() - i * 3600e3).toISOString(), ...r })) };
   }
   async function load() {
     if (db) return db;
     try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
     if (!db) {
       const r = await fetch('data/demo.json', { cache: 'no-store' });
-      db = seed(await r.json());
+      const v4 = await fetch('data/demo-v4.json', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+      db = seed(await r.json(), v4);
       save();
     }
     return db;
@@ -141,7 +153,9 @@ const demo = (() => {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* ignore */ } };
   const bump = () => { db.ver = String(Date.now()); save(); };
   const lists = () => ({
-    status: ['لم تبدأ', 'قيد التنفيذ', 'مراجعة واعتماد', 'منجزة'],
+    status: ['لم تبدأ', 'قيد التنفيذ', 'مراجعة واعتماد', 'منجزة', 'ملغاة'],
+    ideaStatus: ['جديدة', 'قيد الدراسة', 'معتمدة', 'مؤجلة', 'ملغاة'],
+    projectStatus: ['نشط', 'مكتمل', 'مؤرشف', 'ملغي'],
     priority: ['1 - حرجة', '2 - مهمة', '3 - مقترحة'],
     phase: ['تجهيز', '1. التشويق', '2. الإعلان', '3. الحكاية', '4. يوم الحفل', '5. الإرث', 'أفكار مقترحة'],
     approval: ['معلّق', 'تم الاعتماد', 'مرفوض/يحتاج تعديل'],
@@ -186,7 +200,7 @@ const demo = (() => {
     if (!u) return fail('auth', 'سجّل الدخول أولاً');
     const sup = u.role === 'supervisor';
     switch (action) {
-      case 'data': return { ok: true, version: db.ver, scope: 'full', me: pub(u), tasks: db.tasks, approvals: db.approvals, team, lists: lists(), activity: db.activity.slice(0, 60), threads: threads() };
+      case 'data': return { ok: true, version: db.ver, scope: 'full', me: pub(u), tasks: sup ? db.tasks : db.tasks.filter((t) => isOn(t, u.name) || (!t.assignee && t.createdBy === u.name)), pub: db.tasks.map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })), projects: db.projects || [], approvals: db.approvals, team, lists: lists(), activity: db.activity.slice(0, 60), threads: threads() };
       case 'setPassword': {
         if (b.old !== u.pw) return fail('bad_login', 'كلمة المرور الحالية غير صحيحة');
         if (String(b.password || '').length < 6) return fail('weak', 'يجب ألا تقل كلمة المرور عن 6 أحرف');
@@ -197,7 +211,7 @@ const demo = (() => {
         if (u.role === 'client') return fail('forbidden', 'حساب العميل للعرض فقط');
         const t = db.tasks.find((x) => x.id === b.id);
         if (!t) return fail('not_found', 'المهمة غير موجودة');
-        if (!sup && !isOn(t, u.name)) return fail('forbidden', 'يمكنك تعديل مهامك فقط');
+        if (!sup && !isOn(t, u.name) && !(!t.assignee && t.createdBy === u.name)) return fail('forbidden', 'يمكنك تعديل مهامك فقط');
         const patch = b.patch || {}, base = b.base || {};
         if (!sup && ('with' in patch || 'supNote' in patch)) return fail('forbidden', 'هذا الحقل للمشرفين فقط');
         if ('with' in patch) patch.with = [...new Set((Array.isArray(patch.with) ? patch.with : String(patch.with).split(/[،,]/)).map((x) => x.trim()).filter(Boolean))].join('، ');
@@ -224,9 +238,10 @@ const demo = (() => {
         if (!String(s.title || '').trim()) return fail('bad_value', 'اكتب اسم المهمة');
         const letter = LETTER[s.phase] || 'N';
         const n = Math.max(0, ...db.tasks.map((x) => (x.id.match(/^([A-Z]+)(\d+)$/) || [])).filter((m) => m[1] === letter).map((m) => +m[2])) + 1;
-        const assignee = sup ? s.assignee || u.name : u.name;
+        const open = s.open === true || (sup && 'assignee' in s && !s.assignee);
+        const assignee = open ? '' : sup ? s.assignee || u.name : u.name;
         const w = sup ? [...new Set((Array.isArray(s.with) ? s.with : String(s.with || '').split(/[،,]/)).map((x) => x.trim()).filter((x) => x && x !== assignee))].join('، ') : '';
-        const t = { id: letter + n, phase: s.phase, assignee, role: db.users.find((x) => x.name === assignee)?.title || '', title: s.title.trim(), priority: s.priority || '2 - مهمة', due: s.due || '', publish: s.publish || '', needs: s.needs || '', status: s.status || 'لم تبدأ', notes: s.notes || '', supNote: sup ? String(s.supNote || '').trim() : '', with: w };
+        const t = { id: letter + n, phase: s.phase, assignee, role: db.users.find((x) => x.name === assignee)?.title || '', title: s.title.trim(), priority: s.priority || '2 - مهمة', due: s.due || '', publish: s.publish || '', needs: s.needs || '', status: s.status || 'لم تبدأ', notes: s.notes || '', supNote: sup ? String(s.supNote || '').trim() : '', with: w, project: s.project || '', createdBy: u.name };
         db.tasks.push(t);
         log(u.name, 'إضافة', t.id, 'المهمة', '', t.title);
         bump();
@@ -283,6 +298,94 @@ const demo = (() => {
         if (!x) { x = { name: b.name, title: b.title, role: b.role || 'member', pw: 'demo', mustChange: true, active: true, lastLogin: '' }; db.users.push(x); bump(); return { ok: true, temp: 'demo' }; }
         Object.assign(x, { title: b.title || x.title, role: b.role || x.role, active: b.active !== false }); bump();
         return { ok: true, temp: '' };
+      }
+    }
+    // ---------- v4: idea space, projects, inspiration, archive
+    const ideaOf = (id) => db.ideas.find((x) => x.id === id && !x.deleted);
+    const linkOnce = (a, c, label) => { if (!db.links.some((l) => (l.a === a && l.b === c) || (l.a === c && l.b === a))) db.links.push({ id: Math.max(0, ...db.links.map((l) => l.id)) + 1, a, b: c, label, by: u.name }); };
+    switch (action) {
+      case 'mind': return { ok: true, ideas: db.ideas.filter((x) => !x.deleted), links: db.links, pos: {} };
+      case 'saveIdea': {
+        if (u.role === 'client') return fail('forbidden', 'حساب العميل للاطلاع فقط');
+        const s = b.idea || {};
+        let d = s.id ? db.ideas.find((x) => x.id === s.id) : null;
+        if (d && d.by !== u.name && !sup) return fail('forbidden', 'تعدّل أفكارك فقط');
+        if (!String(s.title ?? d?.title ?? '').trim()) return fail('bad_value', 'اكتب الفكرة أولاً');
+        if ('status' in s && !sup && s.status !== (d?.status || 'جديدة')) return fail('forbidden', 'حالة الفكرة يقرّرها المشرف');
+        const at = new Date().toISOString();
+        if (!d) { d = { id: 'd' + Date.now().toString(36), title: '', body: '', color: '', x: 0, y: 0, by: u.name, cat: '', status: 'جديدة', sparks: [], project: '', task: '', at, updatedAt: at }; db.ideas.push(d); log(u.name, 'فكرة', d.id, 'إضافة', '', s.title); }
+        for (const k of ['title', 'body', 'color', 'x', 'y', 'cat', 'status', 'project']) if (k in s) d[k] = typeof s[k] === 'string' ? s[k].trim() : s[k];
+        d.updatedAt = at; bump();
+        return { ok: true, idea: { ...d }, version: db.ver };
+      }
+      case 'deleteIdea': {
+        const d = ideaOf(b.id);
+        if (!d) return fail('not_found', 'الفكرة غير موجودة');
+        if (d.by !== u.name && !sup) return fail('forbidden', 'تحذف أفكارك فقط');
+        d.deleted = true; db.links = db.links.filter((l) => l.a !== 'i:' + d.id && l.b !== 'i:' + d.id); bump();
+        return { ok: true, version: db.ver };
+      }
+      case 'sparkIdea': {
+        if (u.role === 'client') return fail('forbidden', 'حساب العميل للاطلاع فقط');
+        const d = ideaOf(b.id);
+        if (!d) return fail('not_found', 'الفكرة غير موجودة');
+        d.sparks = d.sparks.includes(u.name) ? d.sparks.filter((n) => n !== u.name) : [...d.sparks, u.name]; bump();
+        return { ok: true, idea: { ...d }, version: db.ver };
+      }
+      case 'saveLink': {
+        if (u.role === 'client') return fail('forbidden', 'حساب العميل للاطلاع فقط');
+        if (!b.a || !b.b || b.a === b.b) return fail('bad_value', 'ربط غير صالح');
+        const l = db.links.find((x) => (x.a === b.a && x.b === b.b) || (x.a === b.b && x.b === b.a));
+        if (l) l.label = String(b.label || ''); else linkOnce(b.a, b.b, String(b.label || ''));
+        bump();
+        return { ok: true, id: (l || db.links[db.links.length - 1]).id, version: db.ver };
+      }
+      case 'deleteLink': {
+        const i = db.links.findIndex((l) => l.id === +b.id && (sup || l.by === u.name));
+        if (i < 0) return fail('forbidden', 'تحذف روابطك فقط');
+        db.links.splice(i, 1); bump();
+        return { ok: true, version: db.ver };
+      }
+      case 'saveProject': {
+        if (!sup) return fail('forbidden', 'المشاريع يديرها المشرفون');
+        const s = b.project || {};
+        let pj = db.projects.find((x) => x.id === s.id);
+        if (!pj) { pj = { id: 'P' + (db.projects.length + 1), name: '', descr: '', color: '', owner: '', status: 'نشط', sort: db.projects.length + 1 }; db.projects.push(pj); }
+        Object.assign(pj, { name: s.name ?? pj.name, descr: s.descr ?? pj.descr, color: s.color ?? pj.color, owner: s.owner ?? pj.owner, status: s.status || pj.status });
+        bump();
+        return { ok: true, project: { ...pj }, version: db.ver };
+      }
+      case 'ideaToTask': case 'ideaToProject': {
+        if (!sup) return fail('forbidden', 'للمشرفين فقط');
+        const d = ideaOf(b.id);
+        if (!d) return fail('not_found', 'الفكرة غير موجودة');
+        if (action === 'ideaToTask') {
+          const r = await route('addTask', { token: b.token, task: { title: d.title, notes: d.body, phase: b.phase || 'أفكار مقترحة', assignee: b.assignee || '', due: b.due || '', priority: b.priority || '3 - مقترحة' } });
+          if (r.ok) { d.task = r.task.id; d.status = 'معتمدة'; linkOnce('i:' + d.id, 't:' + r.task.id, 'صارت مهمة'); bump(); }
+          return r;
+        }
+        const r = await route('saveProject', { token: b.token, project: { name: d.title, descr: d.body, color: b.color || '', owner: b.owner || '' } });
+        if (r.ok) { d.project = r.project.id; d.status = 'معتمدة'; linkOnce('i:' + d.id, 'p:' + r.project.id, 'صارت مشروعاً'); bump(); }
+        return r;
+      }
+      case 'resources': return { ok: true, items: db.resources.filter((r) => !r.deleted && (r.kind || 'link') === (b.kind || 'link')) };
+      case 'saveResource': {
+        const s = b.item || {};
+        let r = s.id ? db.resources.find((x) => x.id === +s.id && !x.deleted) : null;
+        const kind = r?.kind || s.kind || 'link';
+        if (u.role === 'client') return fail('forbidden', 'حساب العميل للاطلاع فقط');
+        if (!sup && (kind !== 'inspo' || (r && r.by !== u.name))) return fail('forbidden', kind === 'inspo' ? 'تعدّل ما أضفته فقط' : 'هذا القسم يديره المشرفون');
+        if (!String(s.title || '').trim()) return fail('bad_value', 'اكتب العنوان');
+        if (!r) { r = { id: Math.max(0, ...db.resources.map((x) => x.id)) + 1, by: u.name, at: new Date().toISOString(), kind }; db.resources.unshift(r); }
+        Object.assign(r, { title: s.title.trim(), url: (s.url || '').trim(), category: s.category || 'أخرى', body: s.body || '', pinned: sup ? !!s.pinned : !!r.pinned, thumb: s.thumb ?? r.thumb ?? '' });
+        bump();
+        return { ok: true, item: { ...r }, version: db.ver };
+      }
+      case 'deleteResource': {
+        const r = db.resources.find((x) => x.id === +b.id && !x.deleted && (sup || (x.kind === 'inspo' && x.by === u.name)));
+        if (!r) return fail('not_found', 'العنصر غير موجود أو لا تملك حذفه');
+        r.deleted = true; bump();
+        return { ok: true, version: db.ver };
       }
     }
     return fail('bad_action', 'طلب غير معروف');

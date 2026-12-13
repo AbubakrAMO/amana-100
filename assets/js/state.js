@@ -7,6 +7,7 @@ export const S = {
   scope: 'none', // none | public | full
   version: '',
   tasks: [], // members: only their own tasks (the server filters); supervisors: everything
+  cancelled: [], // «ملغاة»: kept apart so no count or board includes them
   pub: [], // every task without names or titles: totals, progress and the campaign route for everyone
   projects: [], // [{ id, name, descr, color, owner, status, sort }]
   suggestNew: 0, // supervisors: suggestions waiting for a reply
