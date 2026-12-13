@@ -301,7 +301,7 @@ export function createEarth() {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     // between redraws, slide the cached layer with the camera so the motion stays smooth
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = 0.8;
     ctx.drawImage(cache.canvas, f.cx - cf.cx - M, f.cy - cf.cy - M, W + M * 2, H + M * 2);
     ctx.globalAlpha = 1;
     // atmosphere: a bright thin rim and a wide blue glow above the horizon
@@ -320,7 +320,7 @@ export function createEarth() {
       const sx = W * (0.12 + u * 0.76) + Math.sin(i * 7.3) * 30;
       const dxr = (sx - f.cx) / f.R;
       const sy = f.cy - Math.sqrt(Math.max(0, 1 - dxr * dxr)) * f.R;
-      const a = motion ? 0.05 + 0.04 * Math.sin(t * 0.35 + i * 1.9) : 0.06;
+      const a = motion ? 0.028 + 0.022 * Math.sin(t * 0.35 + i * 1.9) : 0.035;
       const h = H * (0.22 + 0.12 * ((i * 37) % 10) / 10);
       const w = 18 + ((i * 53) % 7) * 6;
       const g = ctx.createLinearGradient(0, sy, 0, sy - h);
@@ -350,9 +350,9 @@ export function createEarth() {
       ctx.fillStyle = '#ffe7a8';
       ctx.textAlign = 'center';
       ctx.font = `700 12px ${view.font || 'sans-serif'}`;
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,4,15,0.8)';
-      ctx.strokeText('جدة', jx, jy - 12);
+      ctx.shadowColor = 'rgba(2,1,8,0.95)'; ctx.shadowBlur = 10;
       ctx.fillText('جدة', jx, jy - 12);
+      ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
     }
     ctx.restore();
     return f;

@@ -30,6 +30,19 @@ const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 const mod = (a, n) => ((a % n) + n) % n;
 const first = (n) => String(n || '').split(' ')[0];
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+/** blends two #rrggbb colours */
+const mixHex = (a, b, t) => {
+  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+  const ch = (sh) => Math.round(((x >> sh) & 255) * (1 - t) + ((y >> sh) & 255) * t);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+};
+/** how lit a star is: no sparks = a faint ember, each spark lights it more (0 … 1) */
+const litOf = (d) => 1 - Math.exp(-(d.sparks?.length || 0) / 2);
+/** soft shadow under canvas text instead of an outline */
+function softText(ctx, on) {
+  ctx.shadowColor = on ? 'rgba(2,1,8,0.95)' : 'transparent';
+  ctx.shadowBlur = on ? 10 : 0;
+}
 const mine = (d) => !!S.me && (d.by === S.me.name || isSup());
 
 /* ---------- module state ---------- */
@@ -114,7 +127,8 @@ function rebuild() {
       const old = prev.get(d.id);
       SP.stars.set(d.id, {
         d, g, lx: Math.cos(tw) * rr, ly: Math.sin(tw) * rr, x: old?.x ?? g.x, y: old?.y ?? g.y,
-        rw: Math.min(19, 7 + (d.sparks?.length || 0) * 1.6 + (deg.get(`i:${d.id}`) || 0) * 0.9),
+        rw: Math.min(20, 4.6 + Math.min(8, d.sparks?.length || 0) * 1.7 + Math.min(6, deg.get(`i:${d.id}`) || 0) * 0.6),
+        lit: old?.lit ?? litOf(d),
         ph: R() * 6.283, sp: 0.6 + R() * 1.8,
       });
     });
@@ -185,11 +199,15 @@ function makeSky() {
       return { x: R() * TILE, y: R() * TILE, s: [0.7, 1.1, 1.7][li] * (0.6 + R() * 0.8), a: 0.3 + R() * 0.7, ph: R() * 6.283, sp: 0.4 + R() * 2.2, c: h < 0.12 ? '#bcd4ff' : h < 0.2 ? '#ffe2b8' : '#ffffff' };
     }),
   }));
+  // deep, quiet colour that drifts and slowly changes tone
   SP.neb = [
-    { x: 0.18, y: 0.22, r: 0.55, c: '#3b1d6e', a: 0.5 },
-    { x: 0.82, y: 0.3, r: 0.48, c: '#0d4a5c', a: 0.45 },
-    { x: 0.6, y: 0.88, r: 0.6, c: '#4a1440', a: 0.35 },
+    { x: 0.16, y: 0.2, r: 0.55, c: '#2a1260', c2: '#0f2f66', a: 0.2, sx: 0.021, sy: 0.017, b: 0.11 },
+    { x: 0.84, y: 0.28, r: 0.5, c: '#063f4a', c2: '#1d1660', a: 0.17, sx: 0.016, sy: 0.023, b: 0.09 },
+    { x: 0.55, y: 0.06, r: 0.42, c: '#3d0f3a', c2: '#2a1260', a: 0.12, sx: 0.013, sy: 0.019, b: 0.13 },
+    { x: 0.5, y: 0.52, r: 0.36, c: '#3a2608', c2: '#3d0f3a', a: 0.08, sx: 0.019, sy: 0.011, b: 0.07 },
   ];
+  SP.meteors = [];
+  SP.nextMeteor = 6;
 }
 
 /* ================================================================ camera */
@@ -322,12 +340,17 @@ function draw() {
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#05040f'); bg.addColorStop(1, '#090619');
+  bg.addColorStop(0, '#010006'); bg.addColorStop(1, '#03020a');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
   drawSkyNebulae();
   drawStarfield();
+  drawMeteors();
   drawEarth();
+  drawVignette();
+  // who is near the selected star (for the focus dim)
+  SP.near = new Set();
+  if (SP.sel) for (const l of SP.links) { if (l.A.d.id === SP.sel) SP.near.add(l.B.d.id); else if (l.B.d.id === SP.sel) SP.near.add(l.A.d.id); }
 
   // the centenary sun and the orbit that carries the galaxies
   const core = toScreen(0, 0);
@@ -356,16 +379,61 @@ function draw() {
 
 function drawSkyNebulae() {
   const { ctx, W, H, cam } = SP;
+  const t = SP.motion ? SP.t : 0;
   ctx.globalCompositeOperation = 'lighter';
-  for (const n of SP.neb) {
-    const x = n.x * W - cam.x * cam.k * 0.012, y = n.y * H - cam.y * cam.k * 0.012, r = n.r * Math.max(W, H);
+  SP.neb.forEach((n, i) => {
+    const x = (n.x + Math.sin(t * n.sx + i * 1.7) * 0.07) * W - cam.x * cam.k * 0.012;
+    const y = (n.y + Math.cos(t * n.sy + i) * 0.05) * H - cam.y * cam.k * 0.012;
+    const r = n.r * Math.max(W, H) * (1 + 0.08 * Math.sin(t * n.b * 0.7 + i));
+    const c = mixHex(n.c, n.c2, 0.5 + 0.5 * Math.sin(t * 0.035 + i * 1.3));
+    const a = n.a * (0.7 + 0.3 * Math.sin(t * n.b + i * 2.1));
     const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, rgba(n.c, n.a)); gr.addColorStop(1, rgba(n.c, 0));
+    gr.addColorStop(0, rgba(c, a)); gr.addColorStop(0.5, rgba(c, a * 0.35)); gr.addColorStop(1, rgba(c, 0));
     ctx.globalAlpha = 1;
     ctx.fillStyle = gr;
     ctx.fillRect(0, 0, W, H);
-  }
+  });
   ctx.globalCompositeOperation = 'source-over';
+}
+
+/** now and then a shooting star crosses the far sky */
+function drawMeteors() {
+  const { ctx, W, H } = SP;
+  if (!SP.motion) return;
+  if (SP.t > SP.nextMeteor) {
+    const fromLeft = Math.random() < 0.5;
+    SP.meteors.push({ t0: SP.t, x: W * (0.1 + Math.random() * 0.8), y: H * (0.05 + Math.random() * 0.35), a: (fromLeft ? 0.35 : Math.PI - 0.35) + (Math.random() - 0.5) * 0.3, len: 120 + Math.random() * 160, sp: 520 + Math.random() * 320 });
+    SP.nextMeteor = SP.t + 7 + Math.random() * 11;
+  }
+  SP.meteors = SP.meteors.filter((m) => SP.t - m.t0 < 1.2);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (const m of SP.meteors) {
+    const p = (SP.t - m.t0) / 1.2;
+    const d = (SP.t - m.t0) * m.sp;
+    const hx = m.x + Math.cos(m.a) * d, hy = m.y + Math.sin(m.a) * d;
+    const tl = m.len * Math.min(1, p * 3);
+    const tx = hx - Math.cos(m.a) * tl, ty = hy - Math.sin(m.a) * tl;
+    const g = ctx.createLinearGradient(hx, hy, tx, ty);
+    const a = Math.sin(p * Math.PI) * 0.7;
+    g.addColorStop(0, `rgba(220,235,255,${a})`); g.addColorStop(1, 'rgba(160,190,255,0)');
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/** darker corners: the eye stays on the ideas */
+function drawVignette() {
+  const { ctx, W, H } = SP;
+  const g = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.35, W / 2, H * 0.45, Math.hypot(W, H) * 0.62);
+  g.addColorStop(0, 'rgba(1,0,6,0)'); g.addColorStop(1, 'rgba(1,0,6,0.6)');
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
 }
 
 function drawStarfield() {
@@ -382,8 +450,8 @@ function drawStarfield() {
     for (const s of L.stars) {
       let u = (s.x - TILE / 2) * z - ox, v = (s.y - TILE / 2) * z - oy;
       u = mod(u + T / 2, T) - T / 2; v = mod(v + T / 2, T) - T / 2;
-      const tw = SP.motion ? 0.65 + 0.35 * Math.sin(SP.t * s.sp + s.ph) : 1;
-      ctx.globalAlpha = s.a * tw;
+      const tw = SP.motion ? 0.6 + 0.4 * Math.sin(SP.t * s.sp + s.ph) : 1;
+      ctx.globalAlpha = s.a * tw * 0.72;
       ctx.fillStyle = s.c;
       for (let i = -nx; i <= nx; i++) {
         const X = W / 2 + u + i * T;
@@ -448,11 +516,13 @@ function drawCore(s) {
     ctx.globalAlpha = clamp((1.4 - cam.k) / 0.5, 0, 1);
     ctx.textAlign = 'center';
     ctx.font = `700 ${clamp(r * 0.32, 12, 20)}px ${SP.font}`;
+    softText(ctx, true);
     ctx.fillStyle = '#ffe7a8';
     ctx.fillText('مئوية العمل البلدي', s.x, s.y + r * 1.25 + 14);
     ctx.font = `600 ${clamp(r * 0.22, 10, 14)}px ${SP.font}`;
     ctx.fillStyle = 'rgba(255,231,168,0.7)';
     ctx.fillText('1926 — 2026', s.x, s.y + r * 1.25 + 32);
+    softText(ctx, false);
   }
   ctx.globalAlpha = 1;
 }
@@ -467,7 +537,7 @@ function drawGalaxy(g) {
   ctx.save();
   ctx.translate(s.x, s.y);
   ctx.rotate(g.rot * 0.6 + (g.seed % 314) / 100);
-  ctx.globalAlpha = SP.hoverGal === g ? 0.95 : 0.7;
+  ctx.globalAlpha = (SP.hoverGal === g ? 0.75 : 0.42) * (SP.motion ? 0.9 + 0.1 * Math.sin(SP.t * 0.4 + g.seed) : 1);
   ctx.drawImage(g.neb, -sz / 2, -sz / 2, sz, sz);
   ctx.restore();
   // dust in spiral arms
@@ -475,14 +545,14 @@ function drawGalaxy(g) {
   ctx.fillStyle = g.color;
   for (const p of g.dust) {
     const x = s.x + (p.lx * ca - p.ly * sa) * cam.k, y = s.y + (p.lx * sa + p.ly * ca) * cam.k;
-    ctx.globalAlpha = p.a * (p.w ? 0.9 : 0.5);
+    ctx.globalAlpha = p.a * (p.w ? 0.65 : 0.35);
     const z = p.s * clamp(cam.k, 0.5, 1.6);
     ctx.fillRect(x, y, z, z);
   }
   // heart
   const hr = clamp(R * 0.16, 4, 60);
   const gr = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, hr);
-  gr.addColorStop(0, rgba('#ffffff', 0.55)); gr.addColorStop(0.3, rgba(g.color, 0.35)); gr.addColorStop(1, rgba(g.color, 0));
+  gr.addColorStop(0, rgba('#ffffff', 0.32)); gr.addColorStop(0.3, rgba(g.color, 0.22)); gr.addColorStop(1, rgba(g.color, 0));
   ctx.globalAlpha = 1;
   ctx.fillStyle = gr;
   ctx.beginPath(); ctx.arc(s.x, s.y, hr, 0, Math.PI * 2); ctx.fill();
@@ -522,10 +592,10 @@ function drawLinks() {
       ctx.font = `500 11px ${SP.font}`;
       ctx.textAlign = 'center';
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,4,15,0.85)';
-      ctx.strokeText(l.label, mx, my - 6);
+      softText(ctx, true);
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
       ctx.fillText(l.label, mx, my - 6);
+      softText(ctx, false);
     }
   }
   ctx.globalAlpha = 1;
@@ -548,25 +618,44 @@ function drawStar(st, labels) {
   const off = status === 'ملغاة';
   const color = off ? '#8d8aa6' : st.g.color;
   const r = starRadius(st);
-  const tw = SP.motion ? 0.8 + 0.2 * Math.sin(SP.t * st.sp + st.ph) : 1;
-  const base = !vis ? 0.12 : status === 'مؤجلة' ? 0.5 : off ? 0.4 : 1;
-  // glow
+  // sparks light a star: it warms up smoothly when someone sparks it
+  st.lit += (litOf(d) - st.lit) * 0.06;
+  const lit = off ? 0 : st.lit;
+  const hov = d.id === SP.hover || d.id === SP.sel;
+  const focus = SP.sel && d.id !== SP.sel && !SP.near.has(d.id) ? 0.38 : 1;
+  const base = (!vis ? 0.12 : status === 'مؤجلة' ? 0.5 : off ? 0.4 : 1) * focus;
+  // unlit stars flicker like embers; lit ones breathe slowly
+  const tw = !SP.motion ? 1 : lit > 0.3 ? 0.88 + 0.12 * Math.sin(SP.t * 1.1 + st.ph) : 0.7 + 0.3 * Math.sin(SP.t * st.sp * 1.4 + st.ph);
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = base * tw * 0.95;
-  const gz = r * (r > 14 ? 6 : 8);
+  // halo in the galaxy's colour: faint for an idea nobody sparked yet
+  ctx.globalAlpha = base * tw * (0.3 + 0.55 * lit + (hov ? 0.2 : 0));
+  const gz = r * (3.6 + 4.4 * lit);
   ctx.drawImage(glow(color), s.x - gz / 2, s.y - gz / 2, gz, gz);
+  // a warm golden corona that only sparks give
+  if (lit > 0.05) {
+    ctx.globalAlpha = base * tw * lit * 0.6;
+    const cz = r * (2.4 + 3.6 * lit);
+    ctx.drawImage(glow('#ffc861'), s.x - cz / 2, s.y - cz / 2, cz, cz);
+  }
   ctx.globalCompositeOperation = 'source-over';
-  // core
-  ctx.globalAlpha = base;
-  ctx.fillStyle = '#fffdf6';
-  ctx.beginPath(); ctx.arc(s.x, s.y, r * 0.42, 0, Math.PI * 2); ctx.fill();
-  // diffraction spikes on brighter stars
-  if (vis && r > 7) {
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = base * 0.45 * tw;
+  // core: a small cool point, white-hot once lit
+  ctx.globalAlpha = base * (0.72 + 0.28 * Math.max(lit, hov ? 0.6 : 0)) * (lit > 0.3 ? 1 : 0.8 + 0.2 * tw);
+  ctx.fillStyle = lit > 0.3 || hov ? '#fffaf0' : mixHex(color, '#ffffff', 0.45);
+  ctx.beginPath(); ctx.arc(s.x, s.y, Math.max(1.3, r * (0.26 + 0.16 * lit)), 0, Math.PI * 2); ctx.fill();
+  // light rays only on sparked stars, longer with every spark; the brightest get a second, finer cross
+  if (vis && lit > 0.3 && r > 4) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = mixHex(color, '#ffe6a8', 0.5);
     ctx.lineWidth = 1;
-    const l = r * 2.6;
+    const l = r * (1.4 + 2.6 * lit) * (0.92 + 0.08 * tw);
+    ctx.globalAlpha = base * 0.55 * lit * tw;
     ctx.beginPath(); ctx.moveTo(s.x - l, s.y); ctx.lineTo(s.x + l, s.y); ctx.moveTo(s.x, s.y - l); ctx.lineTo(s.x, s.y + l); ctx.stroke();
+    if (lit > 0.75) {
+      const q = l * 0.45;
+      ctx.globalAlpha = base * 0.3 * tw;
+      ctx.beginPath(); ctx.moveTo(s.x - q, s.y - q); ctx.lineTo(s.x + q, s.y + q); ctx.moveTo(s.x + q, s.y - q); ctx.lineTo(s.x - q, s.y + q); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
   }
   if (vis) {
     ctx.lineWidth = 1.2;
@@ -591,7 +680,7 @@ function drawStar(st, labels) {
       ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * (r * 1.6 + 6), s.y + Math.sin(a) * (r * 0.9 + 4), 2.4, 0, Math.PI * 2); ctx.fill();
     }
     if (d.sparks?.length && cam.k > 0.5) {
-      ctx.globalAlpha = 0.9;
+      ctx.globalAlpha = 0.9 * focus;
       ctx.fillStyle = '#ffd166';
       ctx.font = `700 10px ${SP.font}`;
       ctx.textAlign = 'center';
@@ -600,9 +689,9 @@ function drawStar(st, labels) {
   }
   ctx.globalAlpha = 1;
   // labels are drawn later, on top of everything
-  const focus = d.id === SP.hover || d.id === SP.sel || d.id === SP.linkFrom;
-  const near = SP.sel && SP.links.some((l) => (l.A.d.id === SP.sel && l.B === st) || (l.B.d.id === SP.sel && l.A === st));
-  if (vis && (focus || near || cam.k > 1.05 || (SP.f.q && cam.k > 0.25))) labels.push({ s, r, st, strong: focus });
+  const strong = d.id === SP.hover || d.id === SP.sel || d.id === SP.linkFrom;
+  const near = SP.near.has(d.id);
+  if (vis && (strong || near || cam.k > 1.05 || (SP.f.q && cam.k > 0.25))) labels.push({ s, r, st, strong, dim: focus < 1 });
 }
 
 function drawLabels(list) {
@@ -617,17 +706,18 @@ function drawLabels(list) {
     const fs = L.strong ? 14 : 12.5;
     ctx.font = `${L.strong ? 700 : 600} ${fs}px ${SP.font}`;
     const w = ctx.measureText(t).width;
-    const x = L.s.x, y = L.s.y + L.r + fs + 6;
+    // the selected star wears corner brackets: its name sits below them
+    const sel = L.st.d.id === (SP.sel || SP.linkFrom);
+    const x = L.s.x, y = L.s.y + (sel ? L.r * 1.6 + 14 : L.r) + fs + 6;
     const box = [x - w / 2 - 4, y - fs, x + w / 2 + 4, y + 4];
     if (!L.strong && boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
     boxes.push(box);
-    ctx.globalAlpha = L.strong ? 1 : 0.86;
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = 'rgba(5,4,15,0.85)';
-    ctx.strokeText(t, x, y);
+    ctx.globalAlpha = L.strong ? 1 : L.dim ? 0.45 : 0.86;
+    softText(ctx, true);
     ctx.fillStyle = L.strong ? '#ffffff' : 'rgba(240,238,255,0.92)';
     ctx.fillText(t, x, y);
   }
+  softText(ctx, false);
   ctx.globalAlpha = 1;
 }
 
@@ -644,15 +734,15 @@ function drawGalaxyNames() {
     const y = s.y + R * 0.95 + fs + 4;
     ctx.globalAlpha = a * (SP.hoverGal === g ? 1 : 0.88);
     ctx.font = `800 ${fs}px ${SP.font}`;
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(5,4,15,0.8)';
-    ctx.strokeText(g.name, s.x, y);
-    ctx.fillStyle = g.color;
+    softText(ctx, true);
+    ctx.fillStyle = mixHex(g.color, '#ffffff', 0.15);
     ctx.fillText(g.name, s.x, y);
     ctx.font = `600 ${clamp(fs * 0.6, 10, 13)}px ${SP.font}`;
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
     const n = g.list.filter(shown).length;
     ctx.fillText(`${n} ${n === 1 ? 'فكرة' : n === 2 ? 'فكرتان' : n <= 10 ? 'أفكار' : 'فكرة'}`, s.x, y + fs * 0.8 + 4);
   }
+  softText(ctx, false);
   ctx.globalAlpha = 1;
 }
 
