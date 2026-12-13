@@ -271,7 +271,7 @@ export function createEarth() {
     x.globalCompositeOperation = 'source-over';
     // the limb fades into haze; the far side sinks into the dark
     const haze = x.createLinearGradient(0, f.horizon, 0, f.horizon + (H - f.horizon) * 0.35);
-    haze.addColorStop(0, 'rgba(120,175,255,0.55)'); haze.addColorStop(0.25, 'rgba(70,120,230,0.18)'); haze.addColorStop(1, 'rgba(40,80,200,0)');
+    haze.addColorStop(0, 'rgba(110,160,240,0.3)'); haze.addColorStop(0.25, 'rgba(60,105,210,0.1)'); haze.addColorStop(1, 'rgba(40,80,200,0)');
     x.fillStyle = haze;
     x.fillRect(0, f.horizon - 2, W, H - f.horizon + 2);
     const side = x.createRadialGradient(f.cx, f.cy, f.R * 0.86, f.cx, f.cy, f.R);
@@ -301,26 +301,27 @@ export function createEarth() {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     // between redraws, slide the cached layer with the camera so the motion stays smooth
-    ctx.globalAlpha = 0.8;
+    // kept dark and quiet: the ideas are the light in this sky
+    ctx.globalAlpha = 0.42;
     ctx.drawImage(cache.canvas, f.cx - cf.cx - M, f.cy - cf.cy - M, W + M * 2, H + M * 2);
     ctx.globalAlpha = 1;
     // atmosphere: a bright thin rim and a wide blue glow above the horizon
     const rim = ctx.createRadialGradient(f.cx, f.cy, f.R * 0.992, f.cx, f.cy, f.R * 1.05);
     rim.addColorStop(0, 'rgba(140,200,255,0)');
-    rim.addColorStop(0.14, 'rgba(170,220,255,0.95)');
-    rim.addColorStop(0.3, 'rgba(70,150,255,0.5)');
+    rim.addColorStop(0.14, 'rgba(140,195,255,0.34)');
+    rim.addColorStop(0.3, 'rgba(55,120,235,0.14)');
     rim.addColorStop(1, 'rgba(30,80,255,0)');
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = rim;
     ctx.fillRect(0, f.horizon - f.R * 0.06, W, H - f.horizon + f.R * 0.06);
     // light rays rising from the horizon, breathing slowly
-    const rays = 16;
+    const rays = 12;
     for (let i = 0; i < rays; i++) {
       const u = (i + 0.5) / rays;
       const sx = W * (0.12 + u * 0.76) + Math.sin(i * 7.3) * 30;
       const dxr = (sx - f.cx) / f.R;
       const sy = f.cy - Math.sqrt(Math.max(0, 1 - dxr * dxr)) * f.R;
-      const a = motion ? 0.028 + 0.022 * Math.sin(t * 0.35 + i * 1.9) : 0.035;
+      const a = motion ? 0.014 + 0.01 * Math.sin(t * 0.18 + i * 1.9) : 0.018;
       const h = H * (0.22 + 0.12 * ((i * 37) % 10) / 10);
       const w = 18 + ((i * 53) % 7) * 6;
       const g = ctx.createLinearGradient(0, sy, 0, sy - h);
@@ -334,19 +335,19 @@ export function createEarth() {
     // Jeddah: the campaign's home, pulsing in gold
     const [jx, jy, jz] = projector(f)(JEDDAH.lon, JEDDAH.lat);
     if (jz > 0.05 && jy > f.horizon && jy < H) {
-      const p = motion ? (t * 0.6) % 1 : 0.4;
+      const p = motion ? (t * 0.3) % 1 : 0.4;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.6;
       ctx.drawImage(sprite, jx - 16, jy - 13, 32, 26);
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = '#ffd166';
       ctx.lineWidth = 1.4;
       for (const k of [0, 0.5]) {
         const pp = (p + k) % 1;
-        ctx.globalAlpha = (1 - pp) * 0.85;
+        ctx.globalAlpha = (1 - pp) * 0.45;
         ctx.beginPath(); ctx.ellipse(jx, jy, 4 + pp * 26, (4 + pp * 26) * (0.35 + 0.65 * jz), 0, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.globalAlpha = 0.95;
+      ctx.globalAlpha = 0.7;
       ctx.fillStyle = '#ffe7a8';
       ctx.textAlign = 'center';
       ctx.font = `700 12px ${view.font || 'sans-serif'}`;

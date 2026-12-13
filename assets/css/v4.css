@@ -19,6 +19,7 @@
 .sp { position: relative; height: calc(100dvh - var(--hdr)); min-height: 540px; overflow: hidden; background: #05040f; color: #fff; isolation: isolate; }
 .sp-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; }
 .sp.dragging .sp-cv { cursor: grabbing; }
+.sp.holding .sp-cv { cursor: grabbing !important; }
 .sp.linking .sp-cv { cursor: crosshair; }
 .sp-cv:focus-visible { box-shadow: inset 0 0 0 2px var(--sa); }
 
@@ -81,6 +82,31 @@
 .sp-tip b { font-size: 11.5px; }
 .sp-tip small { color: rgba(255, 255, 255, .6); }
 
+/* hover an idea: a quiet card that writes the idea out */
+.sp-peek { --c: #fff; position: absolute; z-index: 5; top: 0; left: 0; width: 290px; max-width: calc(100% - 24px); padding: 12px 14px 10px; background: linear-gradient(180deg, rgba(14, 11, 40, .93), rgba(6, 5, 22, .9)); border: 1px solid rgba(255, 255, 255, .1); border-inline-start: 2px solid var(--c); box-shadow: 0 22px 44px -22px rgba(0, 0, 0, .95), 0 0 34px -16px var(--c); backdrop-filter: blur(10px); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s .25s; }
+.sp-peek.on { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+.sp-peek header { display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 700; color: var(--c); }
+.sp-peek header i { width: 7px; height: 7px; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.sp-peek header span { margin-inline-start: auto; font-weight: 600; color: rgba(255, 255, 255, .5); }
+.sp-peek strong { display: block; margin: 7px 0 4px; font-size: 15.5px; line-height: 1.5; color: #fff; text-shadow: 0 0 16px var(--c); animation: spPeekIn .55s cubic-bezier(.2, .8, .2, 1) both; }
+.sp-peek p { margin: 0; font-size: 13px; line-height: 1.85; color: rgba(255, 255, 255, .8); }
+.sp-peek .ghost { color: transparent; }
+.sp-peek .caret { display: inline-block; width: 2px; height: 1.05em; margin-inline: 1px; vertical-align: -3px; background: var(--c); box-shadow: 0 0 8px var(--c); animation: spCaret .7s steps(1) infinite; }
+.sp-peek.done .caret { animation: spCaretOut .6s .5s ease forwards; }
+.sp-peek footer { margin-top: 7px; font-size: 11.5px; color: rgba(255, 255, 255, .5); }
+.sp-peek footer em { font-style: normal; color: rgba(255, 255, 255, .32); }
+@keyframes spPeekIn { from { opacity: 0; transform: translateY(5px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes spCaret { 50% { opacity: 0; } }
+@keyframes spCaretOut { to { opacity: 0; } }
+/* the space follows the site's own «الحركات» switch: when Windows asks sites to stop animating,
+   the card still writes itself out (the global reduced-motion rule would cut it to nothing) */
+.sp:not(.still) .sp-peek { transition-duration: .25s !important; }
+.sp:not(.still) .sp-peek strong { animation: spPeekIn .55s cubic-bezier(.2, .8, .2, 1) both !important; }
+.sp:not(.still) .sp-peek .caret { animation: spCaret .7s steps(1) infinite !important; }
+.sp:not(.still) .sp-peek.done .caret { animation: spCaretOut .6s .5s ease forwards !important; }
+.sp.still .sp-peek strong { animation: none; }
+.sp.still .sp-peek .caret { display: none; }
+
 .sp-panel { position: absolute; z-index: 4; top: 96px; bottom: 64px; inset-inline-start: 16px; width: min(370px, calc(100% - 32px)); overflow-y: auto; overscroll-behavior: contain; padding: 16px 18px 18px; background: rgba(12, 10, 36, .82); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .8); backdrop-filter: blur(14px) saturate(1.3); transform: translateX(calc(100% + 30px)); opacity: 0; visibility: hidden; transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .3s, visibility 0s .45s; }
 [dir="rtl"] .sp-panel { transform: translateX(calc(100% + 30px)); }
 .sp-panel.open { transform: none; opacity: 1; visibility: visible; transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
@@ -141,7 +167,7 @@
   [dir="rtl"] .sp-legend { inset-inline-start: 12px; }
   .sp-hud { display: none; }
   .sp-zoom { bottom: 60px; inset-inline-end: 10px; }
-  .sp-panel { top: auto; bottom: 0; inset-inline: 0; width: auto; max-height: 62%; border-inline: 0; border-bottom: 0; transform: translateY(105%); }
+  .sp-panel { top: auto; bottom: 0; inset-inline: 0; width: auto; max-height: 52%; border-inline: 0; border-bottom: 0; transform: translateY(105%); }
   [dir="rtl"] .sp-panel { transform: translateY(105%); }
   .sp-panel.open { transform: none; }
 }

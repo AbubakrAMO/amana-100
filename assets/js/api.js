@@ -91,7 +91,7 @@ export const api = {
    of the sheet (data/demo.json, never published). Password for everyone: demo
    ====================================================================== */
 const demo = (() => {
-  const KEY = 'a100.demo.v4';
+  const KEY = 'a100.demo.v5';
   let db = null;
   const fail = (code, message) => ({ ok: false, error: code, message });
   const hashId = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
