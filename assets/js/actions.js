@@ -16,6 +16,7 @@ function apply(d) {
   S.projects = d.projects || [];
   S.suggestNew = d.suggestNew || 0;
   S.team = d.team || [];
+  S.names = d.names || S.team.map((m) => m.name);
   S.approvals = d.approvals || [];
   if (d.lists) S.lists = d.lists;
   S.scope = d.scope;

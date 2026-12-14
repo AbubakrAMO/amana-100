@@ -14,6 +14,7 @@ export const S = {
   suggestNew: 0, // supervisors: suggestions waiting for a reply
   approvals: [],
   team: [],
+  names: [], // everyone who can sign in (the login list)
   lists: { status: [], priority: [], phase: [], approval: [] },
   activity: [],
   threads: {}, // task id → { n, last, by }

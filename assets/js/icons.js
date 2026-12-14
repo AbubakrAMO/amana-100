@@ -59,6 +59,7 @@ const P = {
   checklist: '<path d="m3 5 2 2 3-3M3 12l2 2 3-3M3 19l2 2 3-3"/><path d="M11 6h10M11 13h10M11 20h10"/>',
   undo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
   repeat: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   sparkle: '<path d="M12 2.5 14 10l7.5 2-7.5 2-2 7.5-2-7.5L2.5 12 10 10z"/>',
   phone: '<rect x="6" y="2" width="12" height="20"/><path d="M11 18h2"/>',
   offline: '<path d="m2 2 20 20"/><path d="M8.5 16.4a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 5-2.7M19 12.6a10 10 0 0 0-2.6-1.8M2 8.8a15 15 0 0 1 4.4-2.7M10.6 5.1A15 15 0 0 1 22 8.8M12 20v.01"/>',

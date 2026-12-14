@@ -71,6 +71,19 @@ function phoneCard() {
   </section>`;
 }
 
+/* «إيميل الدخول»: sign in with it instead of picking the name from the list */
+function emailCard() {
+  const mail = S.me?.email || '';
+  return `<section class="card set-card">
+    <h2>${icon('mail')}إيميل الدخول</h2>
+    <p class="muted">أضف إيميلك لتدخل به بدل اختيار اسمك من القائمة، بنفس كلمة المرور. لا يظهر لبقية الفريق.</p>
+    <form class="row" data-email-form>
+      <label class="field grow"><span>الإيميل</span><input type="email" name="email" dir="ltr" placeholder="name@example.com" value="${esc(mail)}" autocomplete="email"></label>
+      <button class="btn primary" type="submit">${icon('check')}حفظ</button>
+    </form>
+  </section>`;
+}
+
 function appCard() {
   const ios = isIOS();
   const android = isAndroid();
@@ -114,7 +127,7 @@ function faceCard() {
   </section>`;
 }
 function body() {
-  return `<div class="set-grid">${faceCard()}${pushCard()}${prefsCard()}${phoneCard()}${moreCard()}</div>${appCard()}`;
+  return `<div class="set-grid">${faceCard()}${pushCard()}${prefsCard()}${phoneCard()}${emailCard()}${moreCard()}</div>${appCard()}`;
 }
 
 export const settings = {
@@ -172,6 +185,17 @@ export const settings = {
       if (p) { prefs.set(p.dataset.pref, p.checked); if (p.dataset.pref === 'desk' && p.checked && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); toast('حُفظ'); }
     });
     box.addEventListener('submit', async (e) => {
+      const m = e.target.closest('[data-email-form]');
+      if (m) {
+        e.preventDefault();
+        try {
+          const r = await call('setEmail', { email: m.email.value.trim() });
+          if (S.me) S.me.email = r.email;
+          m.email.value = r.email;
+          toast(r.email ? 'حُفظ إيميلك: تقدر تدخل به من الآن' : 'حُذف إيميلك');
+        } catch (err) { toast(err.message, 'err'); }
+        return;
+      }
       const f = e.target.closest('[data-phone-form]');
       if (!f) return;
       e.preventDefault();

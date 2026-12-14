@@ -1818,7 +1818,7 @@ function wirePage() {
     const eye = e.target.closest('[data-eye]');
     if (eye) { const inp = eye.parentElement.querySelector('input'); inp.type = inp.type === 'password' ? 'text' : 'password'; eye.setAttribute('aria-pressed', String(inp.type === 'text')); }
     const other = e.target.closest('[data-other]');
-    if (other) { other.closest('.field').outerHTML = '<label class="field"><span>الاسم</span><input name="who" required autocomplete="username" placeholder="اكتب اسمك كما سجّله المشرف"></label>'; }
+    if (other) { other.closest('.field').outerHTML = '<label class="field"><span>الاسم أو الإيميل</span><input name="who" required autocomplete="username" placeholder="اسمك كما سجّله المشرف، أو إيميلك"></label>'; }
   });
   wireSwipe(v);
   wirePull();
@@ -1904,8 +1904,8 @@ function loginHTML(msg = '') {
     <p class="ml-sub">تطبيق الفريق · مهامك وملاحظاتك في جيبك، حتى بدون إنترنت</p>
     ${msg ? `<p class="ml-msg">${icon('alert')}<span>${esc(msg)}</span></p>` : ''}
     <form class="ml-form" data-login novalidate>
-      ${team.length ? `<label class="field"><span>الاسم</span><select name="who" required autocomplete="username"><option value="">اختر اسمك</option>${team.map((n) => `<option${n === last ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><button type="button" class="link-btn" data-other>اسمي غير موجود</button></label>`
-        : `<label class="field"><span>الاسم</span><input name="who" required autocomplete="username" value="${esc(last)}" placeholder="اكتب اسمك كما سجّله المشرف"></label>`}
+      ${team.length ? `<label class="field"><span>الاسم</span><select name="who" required autocomplete="username"><option value="">اختر اسمك</option>${team.map((n) => `<option${n === last ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><button type="button" class="link-btn" data-other>اسمي غير موجود أو أدخل بالإيميل</button></label>`
+        : `<label class="field"><span>الاسم أو الإيميل</span><input name="who" required autocomplete="username" value="${esc(last)}" placeholder="اسمك كما سجّله المشرف، أو إيميلك"></label>`}
       <label class="field"><span>كلمة المرور</span><div class="ml-pw"><input type="password" name="pw" required autocomplete="current-password"><button type="button" data-eye aria-label="إظهار كلمة المرور" aria-pressed="false">${icon('eye')}</button></div></label>
       <p class="form-err" hidden></p>
       <button class="btn primary wide">دخول</button>
@@ -1925,7 +1925,7 @@ function showLogin(msg = '') {
   $('#m-splash')?.remove();
   document.title = 'المئوية · تسجيل الدخول';
   api.public().then((d) => {
-    const names = (d.team || []).map((x) => x.name);
+    const names = d.names || (d.team || []).map((x) => x.name);
     const had = (store.read('a100.m.team', []) || []).join('|');
     store.write('a100.m.team', names);
     if (had !== names.join('|') && !S.token && $('[data-login]') && !$('[data-login] [name="pw"]').value) $('#m-view').innerHTML = loginHTML(msg);

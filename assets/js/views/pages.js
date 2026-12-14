@@ -407,9 +407,9 @@ export const loginView = {
         <div class="auth-logos"><img src="assets/img/amana-white.png" alt="أمانة محافظة جدة"><i></i><img src="assets/img/ifocus-on-dark.png" alt="آي فوكس"></div>
         <h1>دخول الفريق</h1>
         <p>${esc(CONFIG.SITE_NAME)}: كل عضو يدخل باسمه ليعدّل مهامه ويتابع الحملة.</p>
-        <label class="field"><span>الاسم</span><select name="name" required autocomplete="username">
-          <option value="">اختر اسمك</option>${S.team.map((m) => `<option>${esc(m.name)}</option>`).join('')}
-        </select></label>
+        <label class="field" data-who><span>الاسم</span><select name="name" required autocomplete="username">
+          <option value="">اختر اسمك</option>${(S.names?.length ? S.names : S.team.map((m) => m.name)).map((n) => `<option>${esc(n)}</option>`).join('')}
+        </select><button type="button" class="link-btn" data-by-mail>الدخول بالإيميل</button></label>
         <label class="field"><span>كلمة المرور</span><input type="password" name="password" required autocomplete="current-password"></label>
         <p class="form-err" hidden></p>
         <button class="btn primary shine wide" type="submit">${icon('lock')}دخول</button>
@@ -421,15 +421,21 @@ export const loginView = {
     root.querySelector('[data-pw]')?.addEventListener('click', () => changePassword());
     const f = root.querySelector('#login');
     if (!f) return;
+    // sign in with the email saved in الإعدادات instead of picking a name
+    f.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-by-mail]')) return;
+      f.querySelector('[data-who]').outerHTML = `<label class="field" data-who><span>الإيميل</span><input type="email" name="name" dir="ltr" required autocomplete="username" placeholder="name@example.com"></label>`;
+      f.name.focus();
+    });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const err = f.querySelector('.form-err');
       const btn = f.querySelector('[type=submit]');
       err.hidden = true;
-      if (!f.name.value) { err.textContent = 'اختر اسمك من القائمة'; err.hidden = false; return; }
+      if (!f.name.value.trim()) { err.textContent = f.name.type === 'email' ? 'اكتب إيميلك' : 'اختر اسمك من القائمة'; err.hidden = false; return; }
       btn.disabled = true; btn.classList.add('busy');
       try {
-        await login(f.name.value, f.password.value);
+        await login(f.name.value.trim(), f.password.value);
         const next = sessionStorage.getItem('a100.next') || '#/me';
         sessionStorage.removeItem('a100.next');
         location.hash = next;

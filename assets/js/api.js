@@ -176,7 +176,7 @@ const demo = (() => {
     const u = db.users.find((x) => x.name === name && x.active);
     return u || null;
   };
-  const pub = (u) => ({ name: u.name, title: u.title, role: u.role, mustChange: !!u.mustChange, phone: u.phone || '', av: String(u.avatar || '').startsWith('data:') ? `i:${u.avatarAt || 1}` : u.avatar || '' });
+  const pub = (u) => ({ name: u.name, title: u.title, role: u.role, mustChange: !!u.mustChange, phone: u.phone || '', email: u.email || '', av: String(u.avatar || '').startsWith('data:') ? `i:${u.avatarAt || 1}` : u.avatar || '' });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function route(action, b) {
@@ -187,12 +187,13 @@ const demo = (() => {
     switch (action) {
       case 'ping': return { ok: true, version: db.ver };
       case 'public': return {
-        ok: true, version: db.ver, scope: 'public', team: team.map(({ name, title }) => ({ name, title })),
+        ok: true, version: db.ver, scope: 'public', team: team.map(({ name, title }) => ({ name, title })), names: db.users.filter((x) => x.active).map((x) => x.name),
         tasks: db.tasks.filter((t) => !t.archived && !t.repeat).map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })),
         approvals: db.approvals.map(({ status, before }) => ({ status, before })), lists: lists(), lastActivity: db.activity[0]?.at || '',
       };
       case 'login': {
-        const u = db.users.find((x) => x.name === b.name && x.active);
+        const key = String(b.name || '').trim();
+        const u = db.users.find((x) => x.active && (x.name === key || (key.includes('@') && x.email && x.email === key.toLowerCase())));
         if (!u || b.password !== u.pw) return fail('bad_login', 'الاسم أو كلمة المرور غير صحيحة (المعاينة: demo)');
         u.lastLogin = new Date().toISOString(); save();
         return { ok: true, token: 'demo.' + encodeURIComponent(u.name), user: pub(u) };
@@ -323,7 +324,18 @@ const demo = (() => {
       }
       case 'users': {
         if (!sup) return fail('forbidden', 'للمشرفين فقط');
-        return { ok: true, users: db.users.map(({ name, title, role, active, mustChange, lastLogin, phone }) => ({ name, title, role, active, mustChange, lastLogin, phone: phone || '', devices: 0 })) };
+        return { ok: true, users: db.users.map(({ name, title, role, active, mustChange, lastLogin, phone, email }) => ({ name, title, role, active, mustChange, lastLogin, phone: phone || '', email: email || '', devices: 0 })) };
+      }
+      case 'setEmail': {
+        const who = b.name || u.name;
+        if (who !== u.name && !sup) return fail('forbidden', 'تعدّل إيميلك فقط');
+        const x = db.users.find((y) => y.name === who);
+        if (!x) return fail('not_found', 'العضو غير موجود');
+        const e = String(b.email || '').trim().toLowerCase();
+        if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return fail('bad_value', 'اكتب إيميلاً صحيحاً مثل name@example.com');
+        if (e && db.users.some((y) => y.email === e && y.name !== who)) return fail('bad_value', 'هذا الإيميل مسجّل لعضو آخر');
+        x.email = e; save();
+        return { ok: true, name: x.name, email: e };
       }
       case 'setPhone': {
         const d = String(b.phone || '').replace(/\D/g, '').replace(/^0/, '966');
