@@ -4,7 +4,7 @@
 import { S, isOn } from '../state.js';
 import { esc, today, addDays, isLate, isDone, timeAgo } from '../util.js';
 import { icon } from '../icons.js';
-import { roleBadge, memberTitle, empty } from './common.js';
+import { roleBadge, personBadge, memberTitle, empty } from './common.js';
 import { toast } from '../ui.js';
 import { adminCall } from '../actions.js';
 import { openWA, personMessage, teamDigest, normPhone } from '../wa.js';
@@ -36,7 +36,7 @@ function card(r) {
   const state = late.length ? 'bad' : now.length ? 'hot' : open.length ? '' : 'calm';
   return `<article class="rm-card ${state}" data-name="${esc(m.name)}">
     <header>
-      <span class="who">${roleBadge(m.title || memberTitle(m.name), 'sm')}<span><b>${esc(m.name)}</b><small>${esc(m.title || '')}</small></span></span>
+      <span class="who">${personBadge(m.name, m.title, 'sm')}<span><b>${esc(m.name)}</b><small>${esc(m.title || '')}</small></span></span>
       <span class="rm-seen" title="آخر نشاط">${info.lastAction ? `${icon('history')}${timeAgo(info.lastAction)}` : info.lastLogin ? `${icon('lock')}${timeAgo(info.lastLogin)}` : '<span class="muted">لم يدخل بعد</span>'}${info.devices ? ` · ${icon('bell')}${info.devices}` : ''}</span>
     </header>
     <ul class="rm-nums">

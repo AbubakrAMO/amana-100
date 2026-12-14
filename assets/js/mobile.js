@@ -8,8 +8,9 @@
 import { CONFIG } from './config.js';
 import { api, BACKEND } from './api.js';
 import { S, setSession, store, prefs, isOn, withList, motionOn } from './state.js';
-import { $, $$, esc, today, addDays, diffDays, fmtDate, relDue, timeAgo, STATUS, statusKey, nextStatus, isDone, isLate, isCritical, phaseMeta, ALL_PHASES, linkify, roleColor, isoOf, nTasks, debounce, campaignPosition, WEEKDAYS } from './util.js';
+import { $, $$, esc, today, addDays, diffDays, fmtDate, relDue, timeAgo, STATUS, statusKey, nextStatus, isDone, isLate, isCritical, phaseMeta, ALL_PHASES, linkify, roleColor, isoOf, nTasks, debounce, campaignPosition, WEEKDAYS, isRepeat, repeatsOn, dayState, repeatLabel, repeatHistory, nextRepeat, parseISO, safeTransition } from './util.js';
 import { icon } from './icons.js';
+import { setMarks, loadFaces, faceOf, pickFace } from './faces.js';
 import { toast, modal, confirmBox } from './ui.js';
 import { outbox, kv, uid } from './outbox.js';
 import { registerSW, pushStatus, enablePush, refreshPush, disablePush, setBadge, isIOS, isStandalone, deviceLabel } from './push.js';
@@ -77,7 +78,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hijri = (d = new Date()) => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(d); } catch { return ''; } };
 const dateLine = () => `${WEEKDAYS[new Date().getDay()]} ${fmtDate(today())} · ${hijri()}`;
 const titleOf = (name) => M.team.find((x) => x.name === name)?.title || (name === me() ? S.me?.title || '' : '');
-const avatar = (name, cls = '') => `<span class="m-av ${cls}" style="--c:${roleColor(titleOf(name))}" aria-hidden="true">${esc(first(name).slice(0, 1))}</span>`;
+// a person's photo or symbol if they set one, otherwise their initial on the role colour
+const avatar = (name, cls = '') => {
+  const f = faceOf(name);
+  if (f?.img) return `<span class="m-av pic ${cls}" aria-hidden="true"><img src="${f.img}" alt="" loading="lazy" decoding="async"></span>`;
+  if (f?.sym) return `<span class="m-av sym ${cls}" aria-hidden="true">${esc(f.sym)}</span>`;
+  return `<span class="m-av ${cls}" style="--c:${roleColor(titleOf(name))}" aria-hidden="true">${esc(first(name).slice(0, 1))}</span>`;
+};
+/** pictures: markers come with the team list; changed photos are fetched once and kept on the phone */
+function syncFaces() {
+  if (setMarks(M.team, S.me) && S.token && net) loadFaces(call).then((ok) => { if (ok) paintSoft(); });
+}
 const doneDay = (t) => (t.doneAt ? isoOf(new Date(t.doneAt)) : '');
 const daysLeft = () => Math.max(0, diffDays(CONFIG.CEREMONY.slice(0, 10), today()));
 const norm = (s) => String(s || '').replace(/[إأآا]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[ً-ْـ]/g, '').toLowerCase();
@@ -103,6 +114,7 @@ function saveCache() {
 function loadCache() {
   const c = store.read(K('cache'), null);
   if (c) Object.assign(M, c);
+  setMarks(M.team, S.me);
   threads = store.read(K('threads'), {}) || {};
   inbox = store.read(K('inbox'), null);
   return !!c;
@@ -218,6 +230,8 @@ function settle(it, r) {
         run: () => queue('update', 'updateTask', { ...it.body, force: true }, it.label).then(paintSoft),
       });
     }
+  } else if (it.kind === 'day' && r.task) {
+    upsert(r.task);
   } else if (it.kind === 'msg' && r.messages) {
     setThread(r.id, r.messages);
   }
@@ -262,6 +276,7 @@ function take(d) {
     threads: d.threads || {}, version: d.version || '', savedAt: Date.now(), pushOn: !!d.pushOn, pushKey: d.pushKey || '',
   });
   if (d.me) setSession(S.token, d.me);
+  syncFaces();
   saveCache();
   setBadge(M.unread);
   if (M.unread !== before) {
@@ -286,6 +301,12 @@ function view() {
       Object.assign(t, it.body.patch);
       t._pending = true;
       if ('status' in it.body.patch) t.doneAt = it.body.patch.status === 'منجزة' ? t.doneAt || new Date(it.at).toISOString() : '';
+    } else if (it.kind === 'day') {
+      const t = list.find((y) => y.id === it.body.id);
+      if (!t) continue;
+      t.days = { ...(t.days || {}) };
+      if (it.body.state) t.days[it.body.day] = { s: it.body.state, by: me(), at: new Date(it.at).toISOString() }; else delete t.days[it.body.day];
+      t._pending = true;
     }
   }
   return list;
@@ -413,7 +434,22 @@ async function setStatus(t, s, el) {
 function advance(id, el) {
   const t = findTask(id);
   if (!t || isDone(t)) return;
+  if (isRepeat(t)) { if (repeatsOn(t)) setDayM(t, dayState(t) === 'done' ? '' : 'done', el); else toast('ليست مطلوبة اليوم', 'info'); return; }
   setStatus(t, nextStatus(t.status), el);
+}
+/** a recurring task, today: done / not required / back to required. Kept on the phone first like every change */
+async function setDayM(t, state, el, day = today()) {
+  if (!canEdit(t)) { toast(client() ? 'حساب الاطلاع لا يعدّل المهام' : 'يمكنك تعديل مهامك فقط', 'err'); return; }
+  const prev = dayState(t, day);
+  if (prev === state) return;
+  if (state === 'done') { burstFrom(el && el.isConnected ? el : document.body, { count: 50 }); buzz([14, 40, 14]); } else buzz(10);
+  await queue('day', 'dayTask', { id: t.id, day, state }, `${t.id}: ${state === 'done' ? 'أُنجزت اليوم' : state === 'skip' ? 'مستبعدة اليوم' : 'مطلوبة اليوم'}`);
+  paintSoft();
+  if (sheet.kind === 'task') paintSheet();
+  if (day === today()) {
+    toast(state === 'done' ? `أحسنت! «${short(t.title, 38)}» أُنجزت اليوم` : state === 'skip' ? `«${short(t.title, 38)}» مستبعدة اليوم` : `«${short(t.title, 38)}» رجعت مطلوبة اليوم`,
+      state === 'done' ? 'gold' : 'ok', 5000, { label: 'تراجع', run: () => { const x = findTask(t.id); if (x) setDayM(x, prev, null, day); } });
+  }
 }
 
 function askLink() {
@@ -661,23 +697,25 @@ function dismissNews(id) {
 /* ------------------------------------------------------------------ screens */
 function row(t, i = 0) {
   const k = statusKey(t.status);
-  const nx = nextStatus(t.status);
-  const can = canEdit(t) && !isDone(t);
+  const rep = isRepeat(t) && !isDone(t);
+  const ds = rep ? (repeatsOn(t) ? dayState(t) || 'due' : 'off') : '';
+  const nx = rep ? (ds === 'done' ? 'تراجع' : 'أُنجزت اليوم') : nextStatus(t.status);
+  const can = canEdit(t) && !isDone(t) && (!rep || ds === 'due' || ds === 'done');
   const ck = Array.isArray(t.checklist) && t.checklist.length ? `${t.checklist.filter((x) => x.d).length}/${t.checklist.length}` : '';
   const th = M.threads[t.id];
   const ph = phaseMeta(t.phase);
   const who = !t.assignee ? '<span class="open">⏳ بانتظار التوزيع</span>' : !mine(t) ? `<span>${esc(first(t.assignee))}</span>` : '';
   const subs = Array.isArray(t.subs) ? t.subs : [];
   const sb = subs.length ? `<span>${icon('tree')}${subs.filter(isDone).length}/${subs.length}</span>` : '';
-  return `<li class="m-task s-${k}${isLate(t) ? ' late' : ''}${t._pending ? ' pend' : ''}${t.flag && !isDone(t) ? ' flag' : ''}" data-id="${esc(t.id)}"${can ? ' data-swipe' : ''} style="--i:${Math.min(i, 12)};--c:${ph.color}">
-    ${can ? `<div class="mt-act" aria-hidden="true">${icon(nx === 'منجزة' ? 'check' : 'arrow')}<span>${esc(nx)}</span></div>` : ''}
+  return `<li class="m-task s-${k}${isLate(t) ? ' late' : ''}${t._pending ? ' pend' : ''}${t.flag && !isDone(t) ? ' flag' : ''}${rep ? ` rep day-${ds}` : ''}" data-id="${esc(t.id)}"${can ? ' data-swipe' : ''} style="--i:${Math.min(i, 12)};--c:${ph.color}">
+    ${can ? `<div class="mt-act" aria-hidden="true">${icon(nx === 'منجزة' || rep ? (ds === 'done' ? 'undo' : 'check') : 'arrow')}<span>${esc(nx)}</span></div>` : ''}
     <div class="mt-in" data-open="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)}، ${esc(t.status)}، ${esc(relDue(t))}">
       <span class="mt-st" aria-hidden="true"></span>
       <div class="mt-body">
         <b>${esc(t.title)}</b>
-        <small><span class="tid">${t._new ? 'جديدة' : esc(t.id)}</span><span class="mt-due">${esc(relDue(t))}</span>${who}${ck ? `<span>${icon('checklist')}${ck}</span>` : ''}${sb}${th?.n ? `<span>${icon('chat')}${th.n}</span>` : ''}${t.flag && !isDone(t) ? `<span class="mt-flag">${icon('hand')}مساعدة</span>` : ''}${t._pending ? `<span class="mt-pend">${icon('upload')}بانتظار الإرسال</span>` : ''}</small>
+        <small><span class="tid">${t._new ? 'جديدة' : esc(t.id)}</span><span class="mt-due">${rep ? icon('repeat') : ''}${esc(relDue(t))}</span>${who}${ck ? `<span>${icon('checklist')}${ck}</span>` : ''}${sb}${th?.n ? `<span>${icon('chat')}${th.n}</span>` : ''}${t.flag && !isDone(t) ? `<span class="mt-flag">${icon('hand')}مساعدة</span>` : ''}${t._pending ? `<span class="mt-pend">${icon('upload')}بانتظار الإرسال</span>` : ''}</small>
       </div>
-      ${can ? `<button type="button" class="mt-adv" data-adv="${esc(t.id)}" aria-label="انقلها إلى: ${esc(nx)}">${icon(nx === 'منجزة' ? 'check' : 'arrow')}</button>` : ''}
+      ${can ? `<button type="button" class="mt-adv${ds === 'done' ? ' on' : ''}" data-adv="${esc(t.id)}" aria-label="${rep ? (ds === 'done' ? 'أُنجزت اليوم، اضغط للتراجع' : 'أنجزتها اليوم') : `انقلها إلى: ${esc(nx)}`}">${icon(nx === 'منجزة' || rep ? 'check' : 'arrow')}</button>` : ''}
     </div>
   </li>`;
 }
@@ -712,7 +750,10 @@ function promoHTML() {
 
 function todayHTML() {
   const all = view();
-  const my = all.filter(mine);
+  const mineAll = all.filter(mine);
+  // recurring work: its own section, never late, never in the progress ring
+  const daily = mineAll.filter((t) => isRepeat(t) && !isDone(t) && repeatsOn(t)).sort((a, b) => (!!dayState(a)) - (!!dayState(b)));
+  const my = mineAll.filter((t) => !isRepeat(t) || isDone(t));
   const open = my.filter((t) => !isDone(t)).sort(byDue);
   const t0 = today();
   const t1 = addDays(t0, 1);
@@ -720,7 +761,8 @@ function todayHTML() {
   const now = open.filter((t) => t.due === t0);
   const soon = open.filter((t) => t.due === t1);
   const doneN = my.filter(isDone).length;
-  const doneToday = my.filter((t) => isDone(t) && doneDay(t) === t0).length;
+  const doneToday = my.filter((t) => isDone(t) && doneDay(t) === t0).length + daily.filter((t) => dayState(t) === 'done').length;
+  const dailyLeft = daily.filter((t) => !dayState(t)).length;
   const pct = my.length ? Math.round((doneN / my.length) * 100) : 0;
   const left = daysLeft();
   const ph = CONFIG.PHASES[campaignPosition().i];
@@ -754,6 +796,7 @@ function todayHTML() {
   ${startCardM() || promoHTML()}
   ${review.length ? `<section class="m-sec"><h2>${icon('eye')} بانتظار اعتمادك <small>${review.length}</small></h2>${list(review.slice(0, 4))}${review.length > 4 ? `<a class="m-more" href="#/tasks" data-filter="review" data-scope="all">عرض الكل (${review.length})</a>` : ''}</section>` : ''}
   ${help.length ? `<section class="m-sec"><h2>${icon('hand')} طلبات مساعدة <small>${help.length}</small></h2>${list(help.slice(0, 4))}</section>` : ''}
+  ${daily.length ? `<section class="m-sec m-daily"><h2>${icon('repeat')} مهامك اليومية <small>${dailyLeft ? `باقي ${dailyLeft}` : 'اكتملت ✓'}</small></h2>${list(daily)}</section>` : ''}
   <section class="m-sec">
     <h2>${icon('target')} تركيزك اليوم ${focus.length ? `<small>${focus.length}</small>` : ''}</h2>
     ${focus.length ? `${list(focus.slice(0, 8))}${focus.length > 8 || open.length > focus.length ? `<a class="m-more" href="#/tasks" data-filter="open">كل مهامي المفتوحة (${open.length})</a>` : ''}`
@@ -772,16 +815,17 @@ function todayHTML() {
   </section>`;
 }
 
-const FILTERS = [['open', 'مفتوحة'], ['late', 'متأخرة'], ['today', 'اليوم'], ['review', 'مراجعة'], ['done', 'منجزة'], ['all', 'الكل']];
+const FILTERS = [['open', 'مفتوحة'], ['late', 'متأخرة'], ['today', 'اليوم'], ['daily', 'يومية'], ['review', 'مراجعة'], ['done', 'منجزة'], ['all', 'الكل']];
 const FILTER_FN = {
   open: (t) => !isDone(t),
   late: (t) => isLate(t),
-  today: (t) => !isDone(t) && t.due === today(),
+  today: (t) => !isDone(t) && (t.due === today() || (repeatsOn(t) && !dayState(t))),
+  daily: (t) => isRepeat(t) && !isDone(t),
   review: (t) => t.status === 'مراجعة واعتماد',
   done: isDone,
   all: () => true,
 };
-const EMPTY = { open: 'لا مهام مفتوحة. أحسنت!', late: 'لا متأخرات 👏', today: 'لا تسليمات اليوم', review: 'لا شيء بانتظار المراجعة', done: 'لم تُنجز مهام بعد', all: 'لا مهام بعد' };
+const EMPTY = { daily: 'لا مهام متكررة عليك', open: 'لا مهام مفتوحة. أحسنت!', late: 'لا متأخرات 👏', today: 'لا تسليمات اليوم', review: 'لا شيء بانتظار المراجعة', done: 'لم تُنجز مهام بعد', all: 'لا مهام بعد' };
 const taskPool = () => { const all = view(); return ui.scope === 'all' && sup() ? all : all.filter(mine); };
 
 function tasksHTML() {
@@ -806,12 +850,12 @@ function tasksListHTML() {
   if (ui.filter === 'done') arr.sort((a, b) => (doneDay(b) || b.due || '').localeCompare(doneDay(a) || a.due || ''));
   else arr.sort(byDue);
   if (!arr.length) return `<div class="m-empty">${icon(ui.filter === 'late' && !q ? 'check' : 'inbox')}<p>${q ? 'لا نتائج لهذا البحث' : EMPTY[ui.filter]}</p></div>`;
-  if (ui.filter === 'done' || ui.filter === 'review' || ui.filter === 'today' || q) return list(arr);
+  if (ui.filter === 'done' || ui.filter === 'review' || ui.filter === 'today' || ui.filter === 'daily' || q) return list(arr);
   const t0 = today();
   const t1 = addDays(t0, 1);
   const wk = addDays(t0, 7);
-  const gOf = (t) => (isDone(t) ? 'منجزة' : isLate(t) ? 'متأخرة' : t.due === t0 ? 'اليوم' : t.due === t1 ? 'غداً' : t.due && t.due <= wk ? 'هذا الأسبوع' : t.due ? 'لاحقاً' : 'بلا موعد');
-  return ['متأخرة', 'اليوم', 'غداً', 'هذا الأسبوع', 'لاحقاً', 'بلا موعد', 'منجزة'].map((g) => {
+  const gOf = (t) => (isDone(t) ? 'منجزة' : isRepeat(t) ? 'يومية' : isLate(t) ? 'متأخرة' : t.due === t0 ? 'اليوم' : t.due === t1 ? 'غداً' : t.due && t.due <= wk ? 'هذا الأسبوع' : t.due ? 'لاحقاً' : 'بلا موعد');
+  return ['يومية', 'متأخرة', 'اليوم', 'غداً', 'هذا الأسبوع', 'لاحقاً', 'بلا موعد', 'منجزة'].map((g) => {
     const part = arr.filter((t) => gOf(t) === g);
     return part.length ? `<h3 class="m-grp${g === 'متأخرة' ? ' bad' : ''}">${g}<small>${part.length}</small></h3>${list(part)}` : '';
   }).join('');
@@ -978,7 +1022,7 @@ function meHTML() {
   const u = S.me;
   const n = pend.length;
   const th = document.documentElement.dataset.theme || 'auto';
-  return `<section class="m-prof">${avatar(u.name, 'lg')}<div><h1>${esc(u.name)}</h1><p>${esc(u.title || titleOf(u.name) || 'عضو الفريق')}${sup() ? ' · مشرف' : client() ? ' · اطلاع' : ''}</p></div></section>
+  return `<section class="m-prof">${client() ? avatar(u.name, 'lg') : `<button type="button" class="m-prof-av" data-my-face aria-label="غيّر صورتك">${avatar(u.name, 'lg')}<i>${icon('upload')}</i></button>`}<div><h1>${esc(u.name)}</h1><p>${esc(u.title || titleOf(u.name) || 'عضو الفريق')}${sup() ? ' · مشرف' : client() ? ' · اطلاع' : ''}</p></div></section>
   ${sugsHTML()}
   ${resHTML()}
   <section class="m-card">
@@ -1097,7 +1141,7 @@ function route() {
   const t = SCREENS[ALIAS[a] || a] ? ALIAS[a] || a : 'today';
   const changed = t !== ui.tab || painted !== t;
   ui.tab = t;
-  if (changed && document.startViewTransition && !reduced.matches) document.startViewTransition(() => paint(true));
+  if (changed && !reduced.matches) safeTransition(() => paint(true));
   else paint(changed);
   if (t === 'notes') refreshNotes();
   if (t === 'inbox') loadInbox();
@@ -1239,7 +1283,8 @@ function taskMainHTML(t) {
   ${t.supNote ? `<div class="ro-box"><b>${icon('pin')} ملاحظة المشرف</b><p>${linkify(t.supNote)}</p></div>` : ''}
   ${t.flag && !isDone(t) ? `<div class="flag-box">${icon('hand')}<div><b>طلب مساعدة</b><p>${esc(t.flag)}</p></div>${can ? '<button type="button" class="btn ghost sm" data-unflag>تم الحل</button>' : ''}</div>` : ''}
   ${sup() && t.status === 'مراجعة واعتماد' && !t._new ? `<div class="review-bar"><span>${icon('eye')} بانتظار اعتمادك${t.link ? ` · <a href="${esc(t.link)}" target="_blank" rel="noopener">${icon('external')}التسليم</a>` : ''}</span><div><button type="button" class="btn primary sm" data-approve>اعتماد</button><button type="button" class="btn ghost sm" data-rework>طلب تعديل</button></div></div>` : ''}
-  <div class="ms-st" role="group" aria-label="حالة المهمة">
+  ${dayHTML(t, can)}
+  <div class="ms-st" role="group" aria-label="حالة المهمة"${isRepeat(t) && !isDone(t) ? ' hidden' : ''}>
     ${STATUS.map((s) => `<button type="button" class="s-${s.k}${s.name === t.status ? ' on' : ''}" data-st="${esc(s.name)}" aria-pressed="${s.name === t.status}"${can ? '' : ' disabled'}><i></i>${esc(s.short)}</button>`).join('')}
   </div>
   ${ck.length || can ? `<section class="ms-ck">
@@ -1262,6 +1307,25 @@ function taskMainHTML(t) {
     ${can && !t.flag && !isDone(t) ? `<button type="button" data-flag>${icon('hand')}<span>أحتاج مساعدة</span></button>` : ''}
     ${t._new ? '' : `<a href="./#/t/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">${icon('screen')}<span>في الموقع</span></a>`}
   </div>`;
+}
+
+/* a recurring task in the sheet: today's buttons and the last days (tap a day to correct it) */
+const DSHORT = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+function dayHTML(t, can) {
+  if (!isRepeat(t) || t._new) return '';
+  const on = repeatsOn(t);
+  const st = dayState(t);
+  const nx = nextRepeat(t);
+  const hist = repeatHistory(t, 7).reverse();
+  return `<section class="ms-day st-${st || 'due'}${on ? '' : ' off'}">
+    <h3>${icon('repeat')} متكررة · ${esc(repeatLabel(t.repeat))}</h3>
+    <p>${on ? `اليوم: <b>${st === 'done' ? 'أُنجزت ✓' : st === 'skip' ? 'مستبعدة' : 'مطلوبة'}</b>` : `ليست مطلوبة اليوم${nx ? ` · تعود ${WEEKDAYS[parseISO(nx).getDay()]}` : ''}`}</p>
+    ${can && on ? `<div class="ms-day-act">
+      ${st === 'done' ? `<button type="button" class="btn ghost" data-mday="">${icon('undo')}لم أنجزها بعد</button>` : `<button type="button" class="btn primary" data-mday="done">${icon('check')}أنجزتها اليوم</button>`}
+      ${st === 'skip' ? `<button type="button" class="btn ghost" data-mday="">${icon('undo')}رجّعها مطلوبة</button>` : `<button type="button" class="btn ghost" data-mday="skip">${icon('x')}مستبعدة اليوم</button>`}
+    </div>` : ''}
+    ${hist.length > 1 ? `<ol class="day-dots">${hist.map((h) => { const d = parseISO(h.day); return `<li><button type="button" class="dd dd-${h.s || 'none'}${h.today ? ' today' : ''}" ${can ? `data-mdd="${h.day}"` : 'disabled'} aria-label="${esc(`${WEEKDAYS[d.getDay()]} ${d.getDate()}`)}"><i></i><small>${h.today ? 'اليوم' : DSHORT[d.getDay()]}</small></button></li>`; }).join('')}</ol>` : ''}
+  </section>`;
 }
 
 /* parent breadcrumb: tappable only when the parent is one of my tasks (members only receive their own) */
@@ -1493,6 +1557,8 @@ function wireSheet() {
       if (!t) return;
       if (el.dataset.sub) { go(`#/t/${encodeURIComponent(el.dataset.sub)}`); return; }
       if (el.dataset.st) setStatus(t, el.dataset.st, el);
+      else if (el.matches('[data-mday]')) setDayM(t, el.dataset.mday, el);
+      else if (el.matches('[data-mdd]')) setDayM(t, { '': 'done', done: 'skip', skip: '' }[dayState(t, el.dataset.mdd)], el, el.dataset.mdd);
       else if (el.matches('[data-approve]')) review(t, true, el);
       else if (el.matches('[data-rework]')) review(t, false, el);
       else if (el.matches('[data-flag]')) askHelp(t);
@@ -1625,6 +1691,14 @@ async function pushOn(btn) {
 
 const HANDLERS = [
   ['adv', (el) => advance(el.dataset.adv, el)],
+  ['myFace', () => pickFace(call, { name: me(), self: true, fallback: avatar(me(), 'lg') }).then((av) => {
+    if (av === null) return;
+    const m = M.team.find((x) => x.name === me());
+    if (m) m.av = av;
+    if (S.me) setSession(S.token, { ...S.me, av });
+    saveCache();
+    paint(true);
+  })],
   ['open', (el) => go(`#/t/${encodeURIComponent(el.dataset.open)}`)],
   ['go', (el, e) => { e.preventDefault(); go(el.dataset.go); }],
   ['tour', () => startTour('app', me(), appSteps(S.me))],

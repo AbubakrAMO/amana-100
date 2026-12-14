@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { S, isOn, prefs } from '../state.js';
 import { esc, stats, today, addDays, diffDays, parseISO, MONTHS, WEEKDAYS, phaseMeta, isLate, isDone, fmtDate, campaignPosition, nTasks } from '../util.js';
 import { icon } from '../icons.js';
-import { roleBadge, sqRing } from './common.js';
+import { roleBadge, personBadge, sqRing } from './common.js';
 import { burnupData, burnupSVG, statusBar, statusLegend, hideTip } from '../viz.js';
 import { qrSVG } from '../qr.js';
 import { siteURL } from '../wa.js';
@@ -107,7 +107,7 @@ const SLIDES = [
     <div class="s-team">${rows.map(({ m, list }) => {
       const s = stats(list);
       const late = list.filter((t) => isLate(t, t0)).length;
-      return `<div class="s-mem"><div class="who">${roleBadge(m.title, 'sm')}<span><b>${esc(m.name)}</b><small>${esc(m.title)}</small></span></div>${statusBar(list)}<p><b>${s.pct}٪</b> · ${s.done}/${list.length}${late ? ` · <em>${late} متأخرة</em>` : ''}</p></div>`;
+      return `<div class="s-mem"><div class="who">${personBadge(m.name, m.title, 'sm')}<span><b>${esc(m.name)}</b><small>${esc(m.title)}</small></span></div>${statusBar(list)}<p><b>${s.pct}٪</b> · ${s.done}/${list.length}${late ? ` · <em>${late} متأخرة</em>` : ''}</p></div>`;
     }).join('')}</div>`;
   } },
   { k: 'approvals', t: 'الاعتمادات', html: () => {

@@ -3,7 +3,7 @@ import { esc, fmtDate, stats, nTasks, isLate, isDone } from '../util.js';
 import { icon } from '../icons.js';
 import { modal, confirmBox, toast } from '../ui.js';
 import { act, archiveItem } from '../actions.js';
-import { statusPill, roleBadge, memberTitle, empty, sqRing, statusStack } from './common.js';
+import { statusPill, roleBadge, personBadge, memberTitle, empty, sqRing, statusStack } from './common.js';
 import { newTask } from './editor.js';
 import { projChip, treeRows, foldBtn, toggleFold, setFold, subsOf, depthOf } from './tasks.js';
 
@@ -27,7 +27,7 @@ function figures(id) {
 }
 const span = (f) => (f.from ? `${icon('calendar')}${fmtDate(f.from)}${f.to !== f.from ? ` ← ${fmtDate(f.to)}` : ''}` : `${icon('calendar')}بلا مواعيد`);
 const counts = (s) => `<b>${s.done}</b>/${s.total} منجزة${s.prog ? ` · ${s.prog} قيد التنفيذ` : ''}${s.rev ? ` · ${s.rev} مراجعة` : ''}${s.late ? ` · <em class="bad">${s.late} متأخرة</em>` : ''}`;
-const owner = (p) => (p.owner ? `<span class="who">${roleBadge(memberTitle(p.owner), 'xs')}${esc(p.owner)}</span>` : '<span class="muted">بلا مسؤول</span>');
+const owner = (p) => (p.owner ? `<span class="who">${personBadge(p.owner, '', 'xs')}${esc(p.owner)}</span>` : '<span class="muted">بلا مسؤول</span>');
 
 /* ------------------------------------------------------------------ add / edit / delete (supervisors) */
 async function editProject(p = null) {
@@ -164,7 +164,7 @@ function row({ t, d, n, open }, sup) {
       ${statusPill(t.status)}
       <span class="tid">${esc(t.id)}</span>
       <span class="tree-t">${esc(t.title)}</span>
-      ${sup ? `<span class="who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}</span>` : ''}
+      ${sup ? `<span class="who">${personBadge(t.assignee, t.role, 'xs')}${esc(t.assignee)}</span>` : ''}
       <span class="tree-due${isLate(t) ? ' bad' : ''}">${t.due ? fmtDate(t.due) : '—'}</span>
       ${ck.length ? `<span class="tree-ck" title="قائمة التحقق">${icon('checklist')}${ckDone}/${ck.length}</span>` : ''}
       ${canSub ? `<button type="button" class="icon-btn sm" data-sub-of="${esc(t.id)}" title="أضف مهمة فرعية" aria-label="أضف مهمة فرعية">${icon('plus')}</button>` : ''}

@@ -5,7 +5,8 @@ import {
   isLate, isDone, timeAgo, nTasks, diffDays, relDue,
 } from '../util.js';
 import { icon } from '../icons.js';
-import { sqRing, sectionHead, roleBadge, statusPill, statusStack, lockedNote, empty } from './common.js';
+import { sqRing, sectionHead, roleBadge, personBadge, statusPill, statusStack, lockedNote, empty } from './common.js';
+import { faceHTML } from '../faces.js';
 import { describeActivity } from '../ui.js';
 import { tickCountdown } from '../fx.js';
 import { swarm, motionOn } from '../swarm.js';
@@ -217,7 +218,7 @@ export function memberCard(m, full = S.scope === 'full') {
     const tag = me ? 'a' : 'div';
     return `
   <${tag} class="member m-lite shine rv${me ? ' is-me' : ''}"${me ? ' href="#/me" title="مهامي"' : ''}>
-    <div class="m-top">${roleBadge(m.title, 'lg')}${me ? `<span class="m-go">${icon('arrow')}</span>` : ''}</div>
+    <div class="m-top">${personBadge(m.name, m.title, 'lg')}${me ? `<span class="m-go">${icon('arrow')}</span>` : ''}</div>
     ${name}
     <p class="m-title">${esc(m.title)}</p>
   </${tag}>`;
@@ -230,7 +231,7 @@ export function memberCard(m, full = S.scope === 'full') {
   const pct = ts.length ? Math.round((done / ts.length) * 100) : 0;
   return `
   <a class="member shine rv${late ? ' has-late' : ''}${me ? ' is-me' : ''}" href="#/p/${encodeURIComponent(m.name)}">
-    <div class="m-top">${roleBadge(m.title, 'lg')}${sqRing(pct)}</div>
+    <div class="m-top">${personBadge(m.name, m.title, 'lg')}${sqRing(pct)}</div>
     ${name}
     <p class="m-title">${esc(m.title)}</p>
     ${statusStack(ts)}
@@ -347,7 +348,7 @@ function pulsePanel() {
     <header><h3>${icon('history')}نبض الفريق</h3><span class="live-dot" title="مباشر"></span></header>
     ${S.activity.length ? `<ol class="feed">${S.activity.slice(0, 12).map((a) => `
       <li${a.id && S.tasks.some((t) => t.id === a.id) ? ` data-open="${esc(a.id)}" tabindex="0"` : ''}>
-        ${roleBadge(S.team.find((m) => m.name === a.by)?.title || (a.by === 'من الشيت' ? 'sheet' : ''), 'xs')}
+        ${faceHTML(a.by, 'xs') || roleBadge(S.team.find((m) => m.name === a.by)?.title || (a.by === 'من الشيت' ? 'sheet' : ''), 'xs')}
         <div><p><b>${esc(a.by)}</b> ${esc(describeActivity(a))}</p><small>${timeAgo(a.at)}</small></div>
       </li>`).join('')}</ol>` : empty('لا حركة بعد. أول تحديث من الفريق سيظهر هنا', 'history')}
   </div>`;

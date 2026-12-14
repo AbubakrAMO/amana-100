@@ -29,6 +29,7 @@ export const dateRange = (a, b) => {
 export const nDays = (n) => (n === 1 ? 'يوم' : n === 2 ? 'يومان' : n <= 10 ? `${n} أيام` : `${n} يوماً`);
 export const nTasks = (n) => (n === 0 ? 'لا مهام' : n === 1 ? 'مهمة واحدة' : n === 2 ? 'مهمتان' : n <= 10 ? `${n} مهام` : `${n} مهمة`);
 export function relDue(t, ref = today()) {
+  if (isRepeat(t)) return repeatState(t, ref);
   if (!t.due) return 'بلا موعد';
   if (t.status === 'منجزة') return 'أُنجزت';
   const n = diffDays(t.due, ref);
@@ -64,7 +65,48 @@ export const CANCELLED = 'ملغاة';
 export const isCancelled = (t) => t?.status === CANCELLED;
 /** label for a task that has no owner yet */
 export const OPEN_WHO = 'بانتظار التوزيع';
-export const isLate = (t, ref = today()) => !isDone(t) && !!t.due && t.due < ref;
+export const isLate = (t, ref = today()) => !isDone(t) && !isRepeat(t) && !!t.due && t.due < ref;
+
+/* ---------- recurring tasks ----------
+   repeat = the weekdays it comes back on as digits (Sunday = 0, like Date.getDay); days = each day's state.
+   A recurring task has no due date, is never late and never piles up: every day starts fresh. */
+export const WORKDAYS = '01234'; // الأحد → الخميس
+export const EVERYDAY = '0123456';
+export const normRepeat = (r) => [...new Set(String(r || '').replace(/[^0-6]/g, ''))].sort().join('');
+export const isRepeat = (t) => !!t?.repeat;
+export const repeatsOn = (t, day = today()) => isRepeat(t) && t.repeat.includes(String(parseISO(day).getDay()));
+/** 'done' | 'skip' | '' for one day */
+export const dayState = (t, day = today()) => t?.days?.[day]?.s || '';
+export function repeatLabel(r) {
+  r = normRepeat(r);
+  if (!r) return '';
+  if (r === EVERYDAY) return 'كل يوم';
+  if (r === WORKDAYS) return 'أيام الدوام';
+  if (r.length === 1) return `كل ${WEEKDAYS[+r]}`;
+  return [...r].map((d) => WEEKDAYS[+d]).join('، ');
+}
+/** the next day it comes back, after `from` */
+export function nextRepeat(t, from = today()) {
+  for (let i = 1; i <= 7; i++) { const d = addDays(from, i); if (repeatsOn(t, d)) return d; }
+  return '';
+}
+/** a short line for cards: today's state, or when it comes back */
+export function repeatState(t, ref = today()) {
+  if (!repeatsOn(t, ref)) { const n = nextRepeat(t, ref); return n ? `تعود ${n === addDays(ref, 1) ? 'غداً' : WEEKDAYS[parseISO(n).getDay()]}` : repeatLabel(t.repeat); }
+  const s = dayState(t, ref);
+  return s === 'done' ? 'أُنجزت اليوم' : s === 'skip' ? 'مستبعدة اليوم' : 'مطلوبة اليوم';
+}
+/** the last n days it was due, newest first, with their state (for the small history row) */
+export function repeatHistory(t, n = 10, ref = today()) {
+  const out = [];
+  const since = t.repeatSince || '';
+  for (let i = 0; out.length < n && i < 40; i++) {
+    const d = addDays(ref, -i);
+    if (since && d < since) break;
+    if (repeatsOn(t, d)) out.push({ day: d, s: dayState(t, d), today: i === 0 });
+  }
+  return out;
+}
 export const isCritical = (t) => String(t.priority || '').startsWith('1');
 
 export const ALL_PHASES = [...CONFIG.PHASES, CONFIG.IDEAS_PHASE];
@@ -91,6 +133,7 @@ export function stats(tasks, ref = today()) {
   const s = { total: tasks.length, todo: 0, prog: 0, rev: 0, done: 0, late: 0, due7: 0, dueSoFar: 0, critOpen: 0 };
   const wk = addDays(ref, 7);
   for (const t of tasks) {
+    if (isRepeat(t)) { s.total--; continue; } // daily routine, not campaign progress
     s[statusKey(t.status)]++;
     if (isLate(t, ref)) s.late++;
     if (!isDone(t) && t.due && t.due >= ref && t.due <= wk) s.due7++;
@@ -124,3 +167,19 @@ export function linkify(text) {
 }
 export const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join(' ');
 export const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+/** a change wrapped in a view transition, and the change always happens: browsers drop the transition
+ *  (and with it the update) when the tab is hidden, busy or another one starts, so nothing may wait on it */
+export function safeTransition(fn, skip = false) {
+  let ran = false;
+  const run = () => { if (ran) return; ran = true; fn(); };
+  if (skip || !document.startViewTransition || document.hidden) { run(); return; }
+  try {
+    const vt = document.startViewTransition(run);
+    vt.updateCallbackDone?.catch(() => run());
+    vt.ready?.catch(() => {});
+    vt.finished?.catch(() => {}).finally(run);
+  } catch { run(); }
+  // a transition can also stall (first paint, a throttled tab): the change goes ahead anyway
+  setTimeout(run, 350);
+}

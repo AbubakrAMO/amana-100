@@ -1,7 +1,7 @@
 import { S, saveView, isSup, canEdit, canAdd, isOn, projectOf, store, isArchivedProject } from '../state.js';
 import { esc, STATUS, statusKey, phaseMeta, isLate, isDone, fmtDate, relDue, isCritical, stats, nTasks, debounce } from '../util.js';
 import { icon } from '../icons.js';
-import { taskCard, statusPill, roleBadge, memberTitle, empty, sqRing } from './common.js';
+import { taskCard, statusPill, roleBadge, personBadge, memberTitle, empty, sqRing } from './common.js';
 import { saveTask } from '../actions.js';
 import { toast } from '../ui.js';
 
@@ -256,7 +256,7 @@ function people(list) {
     const all = S.tasks.filter((t) => t.assignee === m.name);
     const pct = all.length ? Math.round((all.filter(isDone).length / all.length) * 100) : 0;
     return `<section class="col" data-drop-person="${esc(m.name)}">
-      <header>${roleBadge(m.title, 'xs')}<h3>${esc(m.name)}<small>${esc(m.title)}</small></h3>${sqRing(pct, 'sm')}</header>
+      <header>${personBadge(m.name, m.title, 'xs')}<h3>${esc(m.name)}<small>${esc(m.title)}</small></h3>${sqRing(pct, 'sm')}</header>
       <div class="col-body">${col.map((t) => card(t, { showWho: false, drag: sup })).join('') || '<p class="col-empty">—</p>'}</div>
     </section>`;
   }).join('')}</div>`;
@@ -272,7 +272,7 @@ function table(list) {
       return `<tr class="${isLate(t) ? 'late' : ''}${isDone(t) ? ' done' : ''}${d ? ' sub' : ''}" data-open="${esc(t.id)}" tabindex="0" style="--d:${d}">
         <td><span class="tid" style="--c:${p.color}">${esc(t.id)}</span></td>
         <td class="t-title"><div class="tt-in">${n ? foldBtn(t.id, open, n) : d ? `<span class="fold-sp">${icon('corner')}</span>` : ''}<div>${esc(t.title)}${extra ? `<span class="tc-extra">${extra}</span>` : ''}${t.notes ? `<small>${esc(t.notes.slice(0, 80))}</small>` : ''}</div></div></td>
-        <td>${t.assignee ? `<span class="who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}</span>` : `<span class="who open">${icon('hand')}بانتظار التوزيع</span>`}</td>
+        <td>${t.assignee ? `<span class="who">${personBadge(t.assignee, t.role, 'xs')}${esc(t.assignee)}</span>` : `<span class="who open">${icon('hand')}بانتظار التوزيع</span>`}</td>
         <td><span class="phase-chip" style="--c:${p.color}">${esc(p.short)}</span></td>
         <td>${isCritical(t) ? '<span class="prio">حرجة</span>' : esc(String(t.priority).replace(/^\d\s*-\s*/, ''))}</td>
         <td class="nowrap">${fmtDate(t.due)}<small class="${isLate(t) ? 'bad' : ''}">${relDue(t)}</small></td>

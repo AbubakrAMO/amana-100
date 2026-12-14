@@ -169,24 +169,26 @@ const demo = (() => {
     for (const m of db.chat) { const x = o[m.id] || (o[m.id] = { n: 0, last: '', by: '' }); x.n++; x.last = m.at; x.by = m.by; }
     return o;
   };
-  const LABEL = { supNote: 'ملاحظات المشرف', with: 'المشاركون', phase: 'المرحلة', assignee: 'المسؤول', title: 'المهمة', priority: 'الأولوية', due: 'موعد التسليم', publish: 'موعد النشر', needs: 'يحتاج إلى', status: 'الحالة', notes: 'الملاحظات' };
+  const normRep = (r) => [...new Set(String(r || '').replace(/[^0-6]/g, ''))].sort().join('');
+  const LABEL = { repeat: 'التكرار', supNote: 'ملاحظات المشرف', with: 'المشاركون', phase: 'المرحلة', assignee: 'المسؤول', title: 'المهمة', priority: 'الأولوية', due: 'موعد التسليم', publish: 'موعد النشر', needs: 'يحتاج إلى', status: 'الحالة', notes: 'الملاحظات' };
   const me = (token) => {
     const name = String(token || '').startsWith('demo.') ? decodeURIComponent(token.slice(5)) : '';
     const u = db.users.find((x) => x.name === name && x.active);
     return u || null;
   };
-  const pub = (u) => ({ name: u.name, title: u.title, role: u.role, mustChange: !!u.mustChange, phone: u.phone || '' });
+  const pub = (u) => ({ name: u.name, title: u.title, role: u.role, mustChange: !!u.mustChange, phone: u.phone || '', av: String(u.avatar || '').startsWith('data:') ? `i:${u.avatarAt || 1}` : u.avatar || '' });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function route(action, b) {
     await load();
     await wait(action === 'ping' ? 60 : 260); // feel like a network
-    const team = db.users.filter((u) => u.active && u.role !== 'client').map((u) => ({ name: u.name, title: u.title, role: u.role }));
+    const av = (u) => (String(u.avatar || '').startsWith('data:') ? `i:${u.avatarAt || 1}` : u.avatar || '');
+    const team = db.users.filter((u) => u.active && u.role !== 'client').map((u) => ({ name: u.name, title: u.title, role: u.role, av: av(u) }));
     switch (action) {
       case 'ping': return { ok: true, version: db.ver };
       case 'public': return {
         ok: true, version: db.ver, scope: 'public', team: team.map(({ name, title }) => ({ name, title })),
-        tasks: db.tasks.filter((t) => !t.archived).map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })),
+        tasks: db.tasks.filter((t) => !t.archived && !t.repeat).map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })),
         approvals: db.approvals.map(({ status, before }) => ({ status, before })), lists: lists(), lastActivity: db.activity[0]?.at || '',
       };
       case 'login': {
@@ -200,7 +202,7 @@ const demo = (() => {
     if (!u) return fail('auth', 'سجّل الدخول أولاً');
     const sup = u.role === 'supervisor';
     switch (action) {
-      case 'data': return { ok: true, version: db.ver, scope: 'full', me: pub(u), tasks: sup ? db.tasks : db.tasks.filter((t) => isOn(t, u.name) || (!t.assignee && t.createdBy === u.name)), pub: db.tasks.filter((t) => !t.archived).map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })), projects: db.projects || [], approvals: db.approvals, team, lists: lists(), activity: db.activity.slice(0, 60), threads: threads() };
+      case 'data': return { ok: true, version: db.ver, scope: 'full', me: pub(u), tasks: sup ? db.tasks : db.tasks.filter((t) => isOn(t, u.name) || (!t.assignee && t.createdBy === u.name)), pub: db.tasks.filter((t) => !t.archived && !t.repeat).map(({ assignee, role, phase, status, priority, due, publish }) => ({ assignee, role, phase, status, priority, due, publish })), projects: db.projects || [], approvals: db.approvals, team, lists: lists(), activity: db.activity.slice(0, 60), threads: threads() };
       case 'setPassword': {
         if (b.old !== u.pw) return fail('bad_login', 'كلمة المرور الحالية غير صحيحة');
         if (String(b.password || '').length < 6) return fail('weak', 'يجب ألا تقل كلمة المرور عن 6 أحرف');
@@ -222,12 +224,18 @@ const demo = (() => {
         }
         const conflicts = Object.keys(patch).filter((k) => k in base && String(base[k] ?? '') !== String(t[k] ?? '') && String(patch[k]) !== String(t[k] ?? ''));
         if (conflicts.length && !b.force) return { ok: false, error: 'conflict', fields: conflicts, task: { ...t } };
+        if ('repeat' in patch) patch.repeat = normRep(patch.repeat);
         for (const k of Object.keys(patch)) {
           if (!sup && k === 'assignee') return fail('forbidden', 'نقل المهمة للمشرفين فقط');
           if (String(patch[k]) === String(t[k] ?? '')) continue;
           log(u.name, 'تعديل', t.id, LABEL[k] || k, t[k], patch[k]);
+          const wasRep = !!t.repeat;
           t[k] = patch[k];
+          if (k === 'repeat' && !wasRep) t.repeatSince = '';
           if (k === 'assignee') t.role = db.users.find((x) => x.name === patch[k])?.title || t.role;
+          // a recurring task drops its due date (never late) and comes back from «منجزة»
+          if (k === 'repeat' && t.repeat) { t.due = ''; t.doneAt = ''; if (t.status === 'منجزة') t.status = 'قيد التنفيذ'; t.days = t.days || {}; }
+          if (k === 'repeat') t.repeatSince = !t.repeat ? '' : t.repeatSince || today();
         }
         bump();
         return { ok: true, task: { ...t }, version: db.ver };
@@ -241,11 +249,48 @@ const demo = (() => {
         const open = s.open === true || (sup && 'assignee' in s && !s.assignee);
         const assignee = open ? '' : sup ? s.assignee || u.name : u.name;
         const w = sup ? [...new Set((Array.isArray(s.with) ? s.with : String(s.with || '').split(/[،,]/)).map((x) => x.trim()).filter((x) => x && x !== assignee))].join('، ') : '';
-        const t = { id: letter + n, phase: s.phase, assignee, role: db.users.find((x) => x.name === assignee)?.title || '', title: s.title.trim(), priority: s.priority || '2 - مهمة', due: s.due || '', publish: s.publish || '', needs: s.needs || '', status: s.status || 'لم تبدأ', notes: s.notes || '', supNote: sup ? String(s.supNote || '').trim() : '', with: w, project: s.project || '', createdBy: u.name };
+        const t = { id: letter + n, phase: s.phase, assignee, role: db.users.find((x) => x.name === assignee)?.title || '', title: s.title.trim(), priority: s.priority || '2 - مهمة', due: normRep(s.repeat) ? '' : s.due || '', publish: s.publish || '', needs: s.needs || '', status: s.status || 'لم تبدأ', notes: s.notes || '', supNote: sup ? String(s.supNote || '').trim() : '', with: w, project: s.project || '', createdBy: u.name, repeat: normRep(s.repeat), repeatSince: normRep(s.repeat) ? today() : '', days: {} };
         db.tasks.push(t);
         log(u.name, 'إضافة', t.id, 'المهمة', '', t.title);
         bump();
         return { ok: true, task: t, version: db.ver };
+      }
+      case 'setAvatar': {
+        const who = b.name || u.name;
+        if (who !== u.name && !sup) return fail('forbidden', 'تغيّر صورتك أنت فقط');
+        const x = db.users.find((y) => y.name === who);
+        if (!x) return fail('not_found', 'العضو غير موجود');
+        const v = String(b.avatar || '');
+        if (v && !(/^e:.{1,16}$/u.test(v) || (/^data:image\/(jpeg|png|webp);base64,/.test(v) && v.length <= 90000))) return fail('bad_value', 'الصورة غير صالحة أو كبيرة. جرّب صورة أخرى');
+        x.avatar = v; x.avatarAt = Math.floor(Date.now() / 1000);
+        log(u.name, 'صورة', who, !v ? 'إزالة' : v.startsWith('e:') ? 'رمز' : 'صورة', '', '');
+        bump();
+        return { ok: true, av: av(x), version: db.ver };
+      }
+      case 'faces': {
+        const want = Array.isArray(b.names) ? b.names : null;
+        const faces = {};
+        for (const x of db.users) if (String(x.avatar || '').startsWith('data:') && (!want || want.includes(x.name))) faces[x.name] = x.avatar;
+        return { ok: true, faces };
+      }
+      case 'dayTask': {
+        if (u.role === 'client') return fail('forbidden', 'حساب العميل للعرض فقط');
+        const t = db.tasks.find((x) => x.id === b.id);
+        if (!t) return fail('not_found', 'المهمة غير موجودة');
+        if (!sup && !isOn(t, u.name)) return fail('forbidden', 'يمكنك تعديل مهامك فقط');
+        if (!t.repeat) return fail('bad_value', 'هذه المهمة ليست متكررة');
+        const st = b.state || '';
+        const day = b.day || today();
+        if (day < addDays(today(), -14)) return fail('bad_date', 'يمكن تسجيل آخر أسبوعين فقط');
+        if (day > addDays(today(), st === 'done' ? 0 : 7)) return fail('bad_date', 'لا يمكن تسجيل إنجاز يوم لم يأتِ بعد');
+        t.days = t.days || {};
+        const cur = t.days[day]?.s || '';
+        if (cur === st) return { ok: true, task: { ...t }, version: db.ver };
+        if (st) t.days[day] = { s: st, by: u.name, at: new Date().toISOString(), why: String(b.why || '').slice(0, 200) }; else delete t.days[day];
+        const L = { done: 'أُنجزت', skip: 'مستبعدة', '': '' };
+        log(u.name, 'يومي', t.id, day, L[cur], L[st]);
+        bump();
+        return { ok: true, task: { ...t }, version: db.ver };
       }
       case 'deleteTask': {
         if (!sup) return fail('forbidden', 'الحذف للمشرفين فقط');

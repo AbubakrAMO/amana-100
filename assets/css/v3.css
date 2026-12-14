@@ -164,3 +164,5 @@
 .lg-src .ico { width: 16px; height: 16px; }
 .lg-more { margin: 16px auto 0; display: flex; }
 @media (max-width: 600px) { .lg-row { grid-template-columns: 48px 1fr; } .lg-src { display: none; } .lg-tools { position: static; } }
+/* placed by the script: fixed, so the sideways-scrolling top bar never clips it */
+.nav-menu.float { position: fixed; inset-inline: auto; z-index: 300; overflow-y: auto; max-width: calc(100vw - 16px); }

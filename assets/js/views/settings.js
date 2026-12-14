@@ -4,6 +4,7 @@ import { S, prefs, isSup } from '../state.js';
 import { api } from '../api.js';
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
+import { faceHTML } from '../faces.js';
 import { toast } from '../ui.js';
 import { changePassword } from '../actions.js';
 import { pushStatus, enablePush, disablePush, isIOS, isAndroid, isStandalone, deviceLabel } from '../push.js';
@@ -101,8 +102,19 @@ function moreCard() {
   </section>`;
 }
 
+/* «صورتك»: a photo or a symbol shown next to the name everywhere (the click is handled by the app: data-my-face) */
+function faceCard() {
+  const n = S.me?.name || '';
+  const has = faceHTML(n, 'xl');
+  return `<section class="card set-card set-face">
+    <h2>${icon('user')}صورتك</h2>
+    <div class="sf-row">${has || `<span class="face sym xl none">${esc(n.trim().slice(0, 1))}</span>`}
+      <p class="muted small">تظهر بجانب اسمك في المهام والفريق وتطبيق الجوال، فيعرفك الزملاء بسرعة. صورة شخصية أو رمز يعبّر عنك.</p></div>
+    <div class="row"><button type="button" class="btn primary sm" data-my-face>${icon('upload')}${has ? 'غيّر الصورة' : 'أضف صورة أو رمزاً'}</button></div>
+  </section>`;
+}
 function body() {
-  return `<div class="set-grid">${pushCard()}${prefsCard()}${phoneCard()}${moreCard()}</div>${appCard()}`;
+  return `<div class="set-grid">${faceCard()}${pushCard()}${prefsCard()}${phoneCard()}${moreCard()}</div>${appCard()}`;
 }
 
 export const settings = {
@@ -172,5 +184,6 @@ export const settings = {
       } catch (err) { toast(err.message, 'err'); }
     });
   },
-  soft() { /* nothing here changes with team data */ },
+  // only the picture card follows the team data (the rest holds what the person is typing)
+  soft(root) { const c = root.querySelector('.set-face'); if (c) c.outerHTML = faceCard(); },
 };

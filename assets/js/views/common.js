@@ -1,5 +1,6 @@
-import { esc, phaseMeta, statusKey, isLate, relDue, isCritical, roleIcon, roleColor, fmtDate, STATUS } from '../util.js';
+import { esc, phaseMeta, statusKey, isLate, relDue, isCritical, roleIcon, roleColor, fmtDate, STATUS, isRepeat, repeatsOn, dayState, repeatLabel } from '../util.js';
 import { icon } from '../icons.js';
+import { faceHTML } from '../faces.js';
 import { S, canEdit, withList, unread } from '../state.js';
 
 export const sqRing = (pct, size = 'md') => `
@@ -11,6 +12,8 @@ export const sqRing = (pct, size = 'md') => `
 export const statusPill = (s) => `<span class="pill st-${statusKey(s)}"><i></i>${esc(s)}</span>`;
 export const phaseChip = (name) => { const p = phaseMeta(name); return `<span class="phase-chip" style="--c:${p.color}">${esc(p.short)}</span>`; };
 
+/** a person: their photo or symbol if they set one, otherwise the role icon */
+export const personBadge = (name, title = '', cls = '') => faceHTML(name, cls) || roleBadge(title || memberTitle(name), cls);
 export const roleBadge = (title, cls = '') => `<span class="role-ico ${cls}" style="--c:${roleColor(title)}">${icon(roleIcon(title))}</span>`;
 
 export function memberTitle(name) {
@@ -27,23 +30,27 @@ export function taskCard(t, { showWho = true, drag = true } = {}) {
   const p = phaseMeta(t.phase);
   const late = isLate(t);
   const can = canEdit(t);
+  const rep = isRepeat(t);
+  const ds = rep && repeatsOn(t) ? dayState(t) || 'due' : rep ? 'off' : '';
   const co = withList(t);
   const th = S.threads?.[t.id];
   const meta = [
     t.supNote ? `<span class="tm-note" title="ملاحظة من المشرف">${icon('pin')}</span>` : '',
     th?.n ? `<span class="tm-chat${unread(t.id) ? ' new' : ''}" title="${th.n} رسالة${unread(t.id) ? ' · جديدة' : ''}">${icon('chat')}${th.n}</span>` : '',
   ].join('');
-  return `<article class="tcard shine${late ? ' is-late' : ''}${t.status === 'منجزة' ? ' is-done' : ''}" data-open="${esc(t.id)}" ${drag && can ? 'draggable="true"' : ''} style="--c:${p.color}" tabindex="0">
+  return `<article class="tcard shine${late ? ' is-late' : ''}${t.status === 'منجزة' ? ' is-done' : ''}${rep ? ` is-rep day-${ds}` : ''}" data-open="${esc(t.id)}" ${drag && can ? 'draggable="true"' : ''} style="--c:${p.color}" tabindex="0">
     <header>
       <span class="tid">${esc(t.id)}</span><span class="tphase">${esc(p.short)}</span>
       ${isCritical(t) ? '<span class="prio" title="أولوية حرجة">حرجة</span>' : ''}
-      ${can ? `<button class="adv" data-advance="${esc(t.id)}" title="الخطوة التالية" aria-label="نقل للحالة التالية">${icon('check')}</button>` : ''}
+      ${rep ? `<span class="rep-mini" title="متكررة: ${esc(repeatLabel(t.repeat))}">${icon('repeat')}</span>` : ''}
+      ${can && (!rep || ds === 'due' || ds === 'done') ? `<button class="adv${ds === 'done' ? ' on' : ''}" data-advance="${esc(t.id)}" title="${rep ? (ds === 'done' ? 'أُنجزت اليوم · اضغط للتراجع' : 'أنجزتها اليوم') : 'الخطوة التالية'}" aria-label="${rep ? 'أنجزتها اليوم' : 'نقل للحالة التالية'}">${icon('check')}</button>` : ''}
     </header>
     <h4>${esc(t.title)}</h4>
     <footer>
-      ${showWho && !t.assignee ? `<span class="who open">${icon('hand')}بانتظار التوزيع</span>` : ''}${showWho && t.assignee ? `<span class="who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}${co.length ? `<b class="co" title="مشاركون: ${esc(co.join('، '))}">+${co.length}</b>` : ''}</span>` : ''}${showWho ? '' : `${statusPill(t.status)}${co.length ? `<b class="co" title="مشاركون: ${esc(co.join('، '))}">+${co.length}</b>` : ''}`}
+      ${showWho && !t.assignee ? `<span class="who open">${icon('hand')}بانتظار التوزيع</span>` : ''}${showWho && t.assignee ? `<span class="who">${personBadge(t.assignee, t.role, 'xs')}${esc(t.assignee)}${co.length ? `<b class="co" title="مشاركون: ${esc(co.join('، '))}">+${co.length}</b>` : ''}</span>` : ''}${showWho ? '' : `${statusPill(t.status)}${co.length ? `<b class="co" title="مشاركون: ${esc(co.join('، '))}">+${co.length}</b>` : ''}`}
       ${meta ? `<span class="tmeta">${meta}</span>` : ''}
-      <span class="due${late ? ' late' : ''}" title="موعد التسليم ${fmtDate(t.due)}">${icon('clock')}${relDue(t)}</span>
+      ${rep ? `<span class="due rep" title="${esc(repeatLabel(t.repeat))}">${icon('repeat')}${relDue(t)}</span>`
+        : `<span class="due${late ? ' late' : ''}" title="موعد التسليم ${fmtDate(t.due)}">${icon('clock')}${relDue(t)}</span>`}
     </footer>
   </article>`;
 }

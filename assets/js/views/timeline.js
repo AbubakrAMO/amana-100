@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { S, isOn } from '../state.js';
 import { esc, today, addDays, diffDays, parseISO, MONTHS, WEEKDAYS, phaseMeta, isLate, isDone, relDue, statusKey, fmtDate, ALL_PHASES } from '../util.js';
 import { icon } from '../icons.js';
-import { roleBadge, memberTitle, empty } from './common.js';
+import { roleBadge, personBadge, memberTitle, empty } from './common.js';
 import { statusLegend, showTip, hideTip } from '../viz.js';
 
 const ZOOM = [14, 20, 28, 40];
@@ -29,7 +29,7 @@ function lanes(list) {
     const names = S.team.map((m) => m.name);
     list.forEach((t) => { if (!names.includes(t.assignee)) names.push(t.assignee); });
     return names.map((n) => ({
-      key: n, label: `${roleBadge(memberTitle(n), 'xs')}<span>${esc(n)}</span>`, title: n,
+      key: n, label: `${personBadge(n, '', 'xs')}<span>${esc(n)}</span>`, title: n,
       tasks: list.filter((t) => isOn(t, n)),
     })).filter((l) => l.tasks.length || !u.mine);
   }

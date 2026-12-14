@@ -1,6 +1,7 @@
 // Motion layer: edge shine that follows the pointer, scroll reveals, count-ups, hero tilt,
 // scroll progress bar, section-head line draw, metro train glide and a light hero parallax.
 import { motionOn } from './state.js';
+import { safeTransition } from './util.js';
 
 // the site's «الحركات» switch decides (see state.js); the OS setting alone no longer stops the motion
 const still = () => !motionOn();
@@ -155,7 +156,8 @@ export function tickCountdown(root, target) {
 }
 
 /** view transitions between pages (falls back to an instant swap) */
+/** a page change as a view transition (see safeTransition in util.js) */
 export function transition(fn) {
-  if (!document.startViewTransition || still()) { fn(); return; }
-  document.startViewTransition(fn);
+  // the first page of a visit just appears: there is nothing to animate from
+  safeTransition(fn, still() || !document.querySelector('#view > .page'));
 }

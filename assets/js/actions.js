@@ -1,7 +1,8 @@
 import { S, setSession, hooks } from './state.js';
 import { api, MODE } from './api.js';
 import { toast, modal, setSync, describeActivity, closeDrawer } from './ui.js';
-import { esc } from './util.js';
+import { esc, today } from './util.js';
+import { setMarks, loadFaces } from './faces.js';
 
 let inflight = null;
 
@@ -34,6 +35,10 @@ function apply(d) {
     S.lastActivity = d.lastActivity || '';
   }
   S.announcements = d.announcements || [];
+  // pictures: the lists carry markers; changed photos are fetched once and kept on this device
+  if (setMarks(S.team, d.scope === 'full' ? S.me : null) && S.token) {
+    loadFaces((a, b) => api.call(a, { token: S.token, ...b })).then((ok) => { if (ok) hooks.rerender({ soft: true }); });
+  }
   S.loaded = true;
   S.syncedAt = Date.now();
   setSync(MODE === 'demo' ? 'demo' : 'ok');
@@ -185,7 +190,7 @@ export async function saveTask(id, patch, { force = false, quiet = false } = {})
       Object.assign(t, r.task);
       hooks.rerender({ soft: true });
       setSync(MODE === 'demo' ? 'demo' : 'ok');
-      const LBL = { status: 'الحالة', title: 'المهمة', due: 'موعد التسليم', publish: 'موعد النشر', notes: 'الملاحظات', assignee: 'المسؤول', priority: 'الأولوية', phase: 'المرحلة', needs: 'يحتاج إلى', link: 'رابط التسليم', flag: 'التعثّر', supNote: 'ملاحظات المشرف', with: 'المشاركون', project: 'المشروع', parent: 'المهمة الرئيسية' };
+      const LBL = { repeat: 'التكرار', status: 'الحالة', title: 'المهمة', due: 'موعد التسليم', publish: 'موعد النشر', notes: 'الملاحظات', assignee: 'المسؤول', priority: 'الأولوية', phase: 'المرحلة', needs: 'يحتاج إلى', link: 'رابط التسليم', flag: 'التعثّر', supNote: 'ملاحظات المشرف', with: 'المشاركون', project: 'المشروع', parent: 'المهمة الرئيسية' };
       const rows = r.fields.map((k) => `<tr><th>${LBL[k] || k}</th><td>${esc(r.task[k] || '—')}</td><td>${esc(clean[k] || '—')}</td></tr>`).join('');
       const pick = await modal({
         title: 'تعديل متزامن',
@@ -205,6 +210,31 @@ export async function saveTask(id, patch, { force = false, quiet = false } = {})
     return true;
   } catch (e) {
     Object.assign(t, before);
+    hooks.rerender({ soft: true });
+    setSync('error');
+    toast(e.message, 'err', 5000);
+    return false;
+  }
+}
+
+/** a recurring task, one day: 'done' | 'skip' | '' (back to «مطلوبة»). Shows at once, undone if the server refuses */
+export async function setDay(id, state, { day = today(), why = '', quiet = false } = {}) {
+  const t = findTask(id);
+  if (!t) return false;
+  const before = JSON.stringify(t.days || {});
+  t.days = { ...(t.days || {}) };
+  if (state) t.days[day] = { s: state, by: S.me?.name || '', at: new Date().toISOString(), why }; else delete t.days[day];
+  hooks.rerender({ soft: true });
+  setSync('saving');
+  try {
+    const r = await api.call('dayTask', { token: S.token, id, day, state, why });
+    Object.assign(t, r.task);
+    setSync(MODE === 'demo' ? 'demo' : 'ok');
+    if (!quiet) toast(state === 'done' ? `${id}: أُنجزت اليوم` : state === 'skip' ? `${id}: مستبعدة اليوم` : `${id}: رجعت مطلوبة`, state === 'done' ? 'gold' : 'ok');
+    hooks.rerender({ soft: true });
+    return true;
+  } catch (e) {
+    t.days = JSON.parse(before);
     hooks.rerender({ soft: true });
     setSync('error');
     toast(e.message, 'err', 5000);

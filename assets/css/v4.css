@@ -312,3 +312,92 @@
   #nav > a .ico, #nav .nav-more > button .ico { display: none; }
   #nav > a, #nav .nav-more > button { padding-inline: 10px; }
 }
+
+/* ---------- recurring tasks («متكررة») ---------- */
+.rep-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 1px 8px; color: var(--sa); background: color-mix(in srgb, var(--sa) 14%, transparent); }
+.rep-tag .ico { width: 13px; height: 13px; }
+.rep-pick { border: 1px solid var(--rule); padding: 10px 12px 12px; margin: 0; display: grid; gap: 10px; background: var(--bg2); }
+.rep-pick legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 0 4px; }
+.rep-pick legend .tog { height: 34px; background: var(--card); font-weight: 600; }
+.rep-pick legend .tog .ico { width: 16px; height: 16px; color: var(--sa); }
+.rep-pick legend small { color: var(--mute); font-size: 12.5px; }
+.rep-pick:not(.on) .rep-body { display: none; }
+.rep-pick.on { border-color: color-mix(in srgb, var(--sa) 55%, var(--rule)); }
+.rep-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.rep-days .chip { min-width: 58px; justify-content: center; }
+/* today's block in the drawer */
+.ed-day { border: 1px solid var(--rule); border-inline-start: 4px solid var(--sa); padding: 12px 14px; display: grid; gap: 10px; background: color-mix(in srgb, var(--sa) 6%, var(--card)); }
+.ed-day.st-done { border-inline-start-color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, var(--card)); }
+.ed-day.st-skip, .ed-day.off { border-inline-start-color: var(--faint); background: var(--bg2); }
+.ed-day header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.ed-day header span { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.ed-day header .ico { width: 16px; height: 16px; color: var(--sa); }
+.ed-day header small { color: var(--mute); font-size: 13px; }
+.ed-day-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.day-dots { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.dd { display: grid; justify-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--mute); font: inherit; cursor: pointer; }
+.dd[disabled] { cursor: default; }
+.dd i { width: 22px; height: 22px; border: 1.5px solid var(--rule); background: var(--card); display: block; }
+.dd small { font-size: 10.5px; }
+.dd-done i { background: var(--ok); border-color: var(--ok); }
+.dd-skip i { background: repeating-linear-gradient(135deg, var(--bg2) 0 3px, color-mix(in srgb, var(--faint) 45%, transparent) 3px 5px); border-color: var(--faint); }
+.dd-none:not(.today) i { border-color: color-mix(in srgb, var(--bad) 55%, var(--rule)); }
+.dd.today i { outline: 2px solid var(--sa); outline-offset: 2px; }
+.dd.today small { color: var(--ink); font-weight: 700; }
+.dd:not([disabled]):hover i { transform: translateY(-1px); }
+.day-sum { margin: 0; font-size: 12.5px; color: var(--mute); }
+/* cards */
+.tcard.is-rep header .rep-mini { display: grid; place-items: center; color: var(--sa); }
+.tcard.is-rep header .rep-mini .ico { width: 14px; height: 14px; }
+.tcard .due.rep { color: var(--sa); }
+.tcard.day-done .due.rep { color: var(--ok); }
+.tcard.day-skip .due.rep, .tcard.day-off .due.rep { color: var(--faint); }
+.tcard.day-done, .tcard.day-skip, .tcard.day-off { opacity: .78; }
+.adv.on, .tp-adv.on { opacity: 1; background: var(--ok); border-color: var(--ok); color: #fff; }
+.me-group.rep h2 { color: var(--sa); }
+/* today's plan */
+.tp-focus ol.tp-daily { margin-bottom: 8px; }
+.tp-focus li.rep { box-shadow: inset -3px 0 0 var(--sa); }
+.tp-focus li.rep small { display: inline-flex; align-items: center; gap: 4px; color: var(--sa); }
+.tp-focus li.rep small .ico { width: 12px; height: 12px; }
+.tp-focus li.day-done, .tp-focus li.day-skip { opacity: .7; }
+.tp-focus li.day-done p { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mute) 60%, transparent); }
+.tp-focus li.day-done small { color: var(--ok); }
+.tp-focus li.day-skip small { color: var(--faint); }
+
+/* ---------- every screen size ----------
+   nothing may push the page sideways (a card sliding in, a glow, a wide table): clip, which keeps sticky headers working */
+body { overflow-x: clip; }
+
+/* ---------- a person's picture (photo or symbol), same sizes as .role-ico ---------- */
+.face { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; overflow: hidden; border-radius: 50%; background: var(--bg2); border: 1px solid var(--rule); vertical-align: middle; }
+.face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.face.sym { font-size: 22px; line-height: 1; background: color-mix(in srgb, var(--sa) 12%, var(--card)); border-color: color-mix(in srgb, var(--sa) 35%, var(--rule)); }
+.face.xs { width: 22px; height: 22px; }
+.face.sym.xs { font-size: 13px; }
+.face.sm { width: 30px; height: 30px; }
+.face.sym.sm { font-size: 17px; }
+.face.lg { width: 50px; height: 50px; }
+.face.sym.lg { font-size: 28px; }
+.face.xl { width: 84px; height: 84px; }
+.face.sym.xl { font-size: 44px; }
+.face.none { font: 700 34px var(--fs); color: var(--mute); }
+.acct .face { margin-inline-end: 2px; }
+.face-btn { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.face-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.set-face .sf-row { display: flex; align-items: center; gap: 14px; }
+.set-face .sf-row p { margin: 0; }
+/* the picker */
+.fp { display: grid; gap: 12px; }
+.fp-now { display: flex; align-items: center; gap: 14px; }
+.fp-now p { margin: 0; }
+.fp-prev:empty::before { content: ""; display: block; width: 84px; height: 84px; border-radius: 50%; background: var(--bg2); }
+.fp-up { justify-self: start; cursor: pointer; }
+.fp-h { margin: 4px 0 0; font-size: 13px; color: var(--mute); }
+.fp-syms { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.fp-sym { position: relative; cursor: pointer; }
+.fp-sym input { position: absolute; opacity: 0; pointer-events: none; }
+.fp-sym span { display: grid; place-items: center; height: 44px; font-size: 24px; border: 1px solid var(--rule); background: var(--card); border-radius: 50%; transition: border-color .15s, transform .15s; }
+.fp-sym:hover span { transform: scale(1.06); }
+.fp-sym input:checked + span { border: 2px solid var(--sa); background: color-mix(in srgb, var(--sa) 14%, var(--card)); }
+.fp-sym input:focus-visible + span { outline: 2px solid var(--sa); outline-offset: 2px; }

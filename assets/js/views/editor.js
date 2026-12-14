@@ -1,9 +1,9 @@
 import { S, canEdit, isSup, canAdd, withList, markSeen, projectOf, hooks, isArchivedProject } from '../state.js';
-import { esc, phaseMeta, fmtDate, relDue, isLate, linkify, timeAgo, STATUS, today } from '../util.js';
+import { esc, phaseMeta, fmtDate, relDue, isLate, linkify, timeAgo, STATUS, today, WEEKDAYS, WORKDAYS, EVERYDAY, normRepeat, isRepeat, repeatsOn, dayState, repeatLabel, repeatHistory, nextRepeat, parseISO } from '../util.js';
 import { icon } from '../icons.js';
 import { openDrawer, closeDrawer, confirmBox, describeActivity, modal, toast } from '../ui.js';
-import { saveTask, createTask, removeTask, loadThread, sendMessage, adminCall, act, findTask, archiveItem } from '../actions.js';
-import { roleBadge, memberTitle, statusPill } from './common.js';
+import { saveTask, createTask, removeTask, loadThread, sendMessage, adminCall, act, findTask, archiveItem, setDay } from '../actions.js';
+import { roleBadge, memberTitle, statusPill, personBadge } from './common.js';
 import { projChip, subsOf, depthOf, descendants } from './tasks.js';
 import { burstFrom } from '../celebrate.js';
 import { openWA, taskMessage, shareText, taskURL } from '../wa.js';
@@ -162,7 +162,7 @@ function wireMentions(box, ta) {
   };
   const close = () => { pop.hidden = true; hits = []; };
   const paint = () => {
-    pop.innerHTML = hits.map((n, i) => `<button type="button" role="option" class="${i === sel ? 'on' : ''}" data-pick="${esc(n)}">${roleBadge(memberTitle(n), 'xs')}${esc(n)}</button>`).join('');
+    pop.innerHTML = hits.map((n, i) => `<button type="button" role="option" class="${i === sel ? 'on' : ''}" data-pick="${esc(n)}">${personBadge(n, '', 'xs')}${esc(n)}</button>`).join('');
     pop.hidden = !hits.length;
   };
   const pick = (name) => {
@@ -276,6 +276,75 @@ function repaintStatus(panel, t) {
   if (fl) fl.hidden = !!t.flag;
 }
 
+/* ------------------------------------------------------------------ recurring tasks */
+// weekdays in the order of the Saudi week, Sunday first
+const DAY_SHORT = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+/** «تتكرر»: a switch, quick presets and the seven days. The value goes out in the hidden input repeat */
+function repeatPick(cur, can = true) {
+  const r = normRepeat(cur);
+  if (!can) return r ? `<div class="field"><span>${icon('repeat')}التكرار</span><div class="ro">${esc(repeatLabel(r))}</div></div>` : '';
+  return `<fieldset class="rep-pick${r ? ' on' : ''}" data-rep>
+    <legend><label class="tog"><input type="checkbox" data-rep-on${r ? ' checked' : ''}><span>${icon('repeat')}مهمة متكررة</span></label>
+      <small>تعود كل يوم تختاره، بلا موعد تسليم: لا تتأخر ولا تتراكم.</small></legend>
+    <input type="hidden" name="repeat" value="${esc(r)}">
+    <div class="rep-body">
+      <div class="rep-presets"><button type="button" class="btn ghost sm" data-rep-set="${WORKDAYS}">أيام الدوام</button><button type="button" class="btn ghost sm" data-rep-set="${EVERYDAY}">كل يوم</button></div>
+      <div class="chips rep-days">${DAY_SHORT.map((d, i) => `<label class="chip"><input type="checkbox" data-rep-day value="${i}"${r.includes(String(i)) ? ' checked' : ''}><span>${d}</span></label>`).join('')}</div>
+    </div>
+  </fieldset>`;
+}
+/** keeps the hidden value, the chips and the due-date field in step */
+function wireRepeat(form) {
+  const box = form.querySelector('[data-rep]');
+  if (!box) return;
+  const hidden = box.querySelector('input[name=repeat]');
+  const on = box.querySelector('[data-rep-on]');
+  const days = [...box.querySelectorAll('[data-rep-day]')];
+  const due = form.querySelector('input[name=due]')?.closest('.field');
+  const sync = () => {
+    let v = on.checked ? days.filter((d) => d.checked).map((d) => d.value).join('') : '';
+    if (on.checked && !v) { days.forEach((d) => { d.checked = WORKDAYS.includes(d.value); }); v = WORKDAYS; }
+    hidden.value = v;
+    box.classList.toggle('on', on.checked);
+    if (due) due.hidden = on.checked;
+  };
+  on.addEventListener('change', sync);
+  days.forEach((d) => d.addEventListener('change', () => { if (!days.some((x) => x.checked)) on.checked = false; sync(); }));
+  box.querySelectorAll('[data-rep-set]').forEach((b) => b.addEventListener('click', () => { days.forEach((d) => { d.checked = b.dataset.repSet.includes(d.value); }); on.checked = true; sync(); }));
+  if (due) due.hidden = on.checked;
+}
+const STATE_TXT = { done: 'أُنجزت', skip: 'مستبعدة', '': 'لم تُسجَّل' };
+/** today on a recurring task: done / not today, and the last days as dots you can correct */
+function dayBlock(t, can) {
+  if (!isRepeat(t)) return '';
+  const t0 = today();
+  const on = repeatsOn(t, t0);
+  const st = dayState(t, t0);
+  const nx = nextRepeat(t, t0);
+  const hist = repeatHistory(t, 10, t0).reverse();
+  const by = t.days?.[t0]?.by;
+  return `<section class="ed-day st-${st || 'due'}${on ? '' : ' off'}">
+    <header><span>${icon('repeat')}<b>متكررة</b> · ${esc(repeatLabel(t.repeat))}</span>
+      <small>${on ? `اليوم: <b>${st === 'done' ? 'أُنجزت' : st === 'skip' ? 'مستبعدة' : 'مطلوبة'}</b>${st && by && by !== S.me?.name ? ` (${esc(first(by))})` : ''}` : `ليست مطلوبة اليوم${nx ? ` · تعود ${WEEKDAYS[parseISO(nx).getDay()]}` : ''}`}</small></header>
+    ${can && on ? `<div class="ed-day-act">
+      ${st === 'done' ? `<button type="button" class="btn ghost sm" data-day="">${icon('undo')}لم أنجزها بعد</button>`
+        : `<button type="button" class="btn primary sm shine" data-day="done">${icon('check')}أنجزتها اليوم</button>`}
+      ${st === 'skip' ? `<button type="button" class="btn ghost sm" data-day="">${icon('undo')}رجّعها مطلوبة</button>`
+        : `<button type="button" class="btn ghost sm" data-day="skip" title="لا تُطلب اليوم (إجازة، ظرف، أو لا عمل لها اليوم)">${icon('x')}مستبعدة اليوم</button>`}
+    </div>` : ''}
+    ${hist.length ? `<ol class="day-dots" aria-label="آخر الأيام">${hist.map((h) => {
+      const d = parseISO(h.day);
+      const lbl = `${WEEKDAYS[d.getDay()]} ${d.getDate()}: ${STATE_TXT[h.s]}`;
+      return `<li><button type="button" class="dd dd-${h.s || 'none'}${h.today ? ' today' : ''}" ${can ? `data-dd="${h.day}"` : 'disabled'} title="${esc(lbl)}${can ? ' · اضغط للتغيير' : ''}" aria-label="${esc(lbl)}"><i></i><small>${h.today ? 'اليوم' : DAY_SHORT[d.getDay()]}</small></button></li>`;
+    }).join('')}</ol>` : ''}
+    ${hist.length ? `<p class="day-sum">${(() => { const past = hist.filter((h) => h.s !== 'skip'); const done = past.filter((h) => h.s === 'done').length; return `أُنجزت ${done} من ${past.length} يوماً مطلوباً${hist.some((h) => h.s === 'skip') ? ` · استُبعد ${hist.filter((h) => h.s === 'skip').length}` : ''}`; })()}</p>` : ''}
+  </section>`;
+}
+function repaintDay(panel, t) {
+  const box = panel?.querySelector('[data-dayblock]');
+  if (box) box.innerHTML = dayBlock(t, canEdit(t));
+}
+
 /* ------------------------------------------------------------------ project, parent and subtasks */
 const short = (s, n = 60) => { const v = String(s || ''); return v.length > n ? `${v.slice(0, n - 1)}…` : v; };
 const projOpts = (cur) => `<option value="">بدون مشروع</option>${S.projects.filter((p) => !isArchivedProject(p) || p.id === cur).map((p) => `<option value="${esc(p.id)}"${p.id === cur ? ' selected' : ''}>${esc(p.name)}${p.status !== 'نشط' ? ` (${esc(p.status)})` : ''}</option>`).join('')}`;
@@ -365,7 +434,7 @@ export function openTask(id) {
   openDrawer(`
     <form class="editor" data-task="${esc(t.id)}" style="--c:${p.color}">
       <header class="ed-head">
-        <div><span class="tid">${esc(t.id)}</span><span class="phase-chip" style="--c:${p.color}">${esc(p.short)}</span>${t.project ? projChip(t.project) : ''}${isLate(t) ? '<span class="late-tag">متأخرة</span>' : ''}</div>
+        <div><span class="tid">${esc(t.id)}</span><span class="phase-chip" style="--c:${p.color}">${esc(p.short)}</span>${t.project ? projChip(t.project) : ''}${isLate(t) ? '<span class="late-tag">متأخرة</span>' : ''}${isRepeat(t) ? `<span class="rep-tag">${icon('repeat')}${esc(repeatLabel(t.repeat))}</span>` : ''}</div>
         <div class="ed-tools">
           ${sup ? `<button type="button" class="icon-btn" data-wa title="ذكّر ${esc(first(t.assignee))} على واتساب" aria-label="تذكير على واتساب">${icon('wa')}</button>`
             : `<button type="button" class="icon-btn" data-share title="شارك المهمة" aria-label="مشاركة المهمة">${icon('share')}</button>`}
@@ -382,23 +451,25 @@ export function openTask(id) {
       ${can ? `<label class="field big"><span>المهمة</span><textarea name="title" rows="3" required>${esc(t.title)}</textarea></label>`
         : `<h2 class="ed-title">${esc(t.title)}</h2>`}
       <div data-flag>${flagBox(t, can)}</div>
+      <div data-dayblock>${dayBlock(t, can)}</div>
       ${supNoteBlock(t, sup)}
       <div data-review>${reviewBar(t)}</div>
-      <div class="seg" role="radiogroup" aria-label="الحالة">
+      <div class="seg" role="radiogroup" aria-label="الحالة"${isRepeat(t) && t.status !== 'منجزة' ? ' hidden' : ''}>
         ${STATUS.map((s) => `<label class="seg-i st-${s.k}"><input type="radio" name="status" value="${esc(s.name)}"${t.status === s.name ? ' checked' : ''}${can ? '' : ' disabled'}><span><i></i>${s.short}</span></label>`).join('')}
       </div>
       <div class="ed-grid">
         <label class="field"><span>المسؤول الرئيسي</span>${sup
           ? `<select name="assignee">${whoOpts(t.assignee)}</select>`
-          : t.assignee ? `<div class="ro who">${roleBadge(t.role || memberTitle(t.assignee), 'xs')}${esc(t.assignee)}</div>` : `<div class="ro who">${icon('hand')}بانتظار التوزيع</div>`}</label>
+          : t.assignee ? `<div class="ro who">${personBadge(t.assignee, t.role, 'xs')}${esc(t.assignee)}</div>` : `<div class="ro who">${icon('hand')}بانتظار التوزيع</div>`}</label>
         <label class="field"><span>المرحلة</span>${can ? `<select name="phase">${opts(phases(), t.phase)}</select>` : `<div class="ro">${esc(t.phase)}</div>`}</label>
-        <label class="field"><span>موعد التسليم</span>${can ? `<input type="date" name="due" value="${esc(t.due)}">` : `<div class="ro">${fmtDate(t.due, true)} · ${relDue(t)}</div>`}</label>
+        <label class="field"${isRepeat(t) ? ' hidden' : ''}><span>موعد التسليم</span>${can ? `<input type="date" name="due" value="${esc(t.due)}">` : `<div class="ro">${fmtDate(t.due, true)} · ${relDue(t)}</div>`}</label>
         <label class="field"><span>موعد النشر</span>${can ? `<input type="date" name="publish" value="${esc(t.publish)}">` : `<div class="ro">${fmtDate(t.publish, true)}</div>`}</label>
         <label class="field"><span>الأولوية</span>${can ? `<select name="priority">${opts(priorities(), t.priority)}</select>` : `<div class="ro">${esc(t.priority || '—')}</div>`}</label>
         <label class="field"><span>يحتاج إلى (اعتماد/مورد)</span>${can ? `<input name="needs" value="${esc(t.needs)}">` : `<div class="ro">${esc(t.needs || '—')}</div>`}</label>
         ${sup ? `<label class="field"><span>${icon('folder')}المشروع</span><select name="project">${projOpts(t.project || '')}</select></label>
         <label class="field"><span>${icon('tree')}مهمة رئيسية</span><select name="parent">${parentOpts(t, t.parent || '')}</select></label>` : ''}
       </div>
+      ${repeatPick(t.repeat, can)}
       <label class="field"><span>${icon('link')}رابط التسليم</span>${can
         ? `<span class="link-row"><input type="url" name="link" dir="ltr" placeholder="https://drive.google.com/…" value="${esc(t.link || '')}">${t.link ? `<a class="icon-btn" href="${esc(t.link)}" target="_blank" rel="noopener" title="فتح الرابط" aria-label="فتح الرابط">${icon('external')}</a>` : ''}</span>`
         : `<div class="ro">${t.link ? linkify(t.link) : '—'}</div>`}</label>
@@ -450,6 +521,7 @@ export function openTask(id) {
     });
     wireChat(panel, t);
     wireChecklist(panel, t);
+    wireRepeat(form);
     wireSubs(panel, t);
     // keep the main assignee out of the participants list
     form.querySelector('select[name=assignee]')?.addEventListener('change', (e) => {
@@ -466,6 +538,26 @@ export function openTask(id) {
       const go = b.closest('[data-goto]');
       if (go) { if (S.tasks.some((x) => x.id === go.dataset.goto)) openTask(go.dataset.goto); return; }
       if (b.closest('[data-approve]')) { setStatus(t, 'منجزة', panel, b.closest('button')); return; }
+      const dy = b.closest('[data-day]');
+      if (dy) {
+        const prev = dayState(t);
+        const st = dy.dataset.day;
+        if (st === 'done') burstFrom(dy);
+        if (await setDay(t.id, st, { quiet: true })) {
+          repaintDay(panel, t);
+          toast(st === 'done' ? `${t.id}: أُنجزت اليوم 🎉` : st === 'skip' ? `${t.id}: مستبعدة اليوم` : `${t.id}: رجعت مطلوبة اليوم`, st === 'done' ? 'gold' : 'ok', 5000,
+            { label: 'تراجع', run: () => setDay(t.id, prev, { quiet: true }).then(() => repaintDay(panel, t)) });
+        }
+        return;
+      }
+      const dd = b.closest('[data-dd]');
+      if (dd) {
+        // a past day: not recorded → done → not required → not recorded
+        const day = dd.dataset.dd;
+        const nxt = { '': 'done', done: 'skip', skip: '' }[dayState(t, day)];
+        if (await setDay(t.id, nxt, { day, quiet: true })) repaintDay(panel, t);
+        return;
+      }
       if (b.closest('[data-return]')) {
         const note = await modal({
           title: `طلب تعديل على ${t.id}`,
@@ -521,7 +613,8 @@ export function openTask(id) {
       e.preventDefault();
       const f = new FormData(form);
       const patch = {};
-      ['title', 'phase', 'due', 'publish', 'priority', 'needs', 'notes', 'assignee', 'supNote', 'link', 'project', 'parent'].forEach((k) => { if (f.has(k)) patch[k] = String(f.get(k)).trim(); });
+      ['title', 'phase', 'due', 'publish', 'priority', 'needs', 'notes', 'assignee', 'supNote', 'link', 'project', 'parent', 'repeat'].forEach((k) => { if (f.has(k)) patch[k] = String(f.get(k)).trim(); });
+      if (patch.repeat) delete patch.due; // a recurring task has no due date
       if (f.has('with_on')) patch.with = f.getAll('with').filter((n) => n !== (patch.assignee || t.assignee)).join('، ');
       if ('title' in patch && !patch.title) return;
       if (patch.link && !/^https?:\/\//i.test(patch.link)) { toast('رابط التسليم يجب أن يبدأ بـ https://', 'err'); return; }
@@ -547,7 +640,7 @@ export function newTask(preset = {}) {
       <label class="field big"><span>المهمة</span><textarea name="title" rows="3" required placeholder="مثال: تصميم بطاقة تهنئة اليوم الوطني للمنصات" autofocus></textarea></label>
       <div class="ed-grid">
         <label class="field"><span>المسؤول</span>${sup ? `<select name="assignee">${whoOpts(preset.open ? '' : preset.assignee || par?.assignee || S.me.name)}</select>`
-          : `<div class="ro who">${roleBadge(S.me.title, 'xs')}${esc(S.me.name)}</div><span class="check sm"><input type="checkbox" name="open" value="1" id="new-open"><label for="new-open">بلا مسؤول: أرسلها للمشرف ليوزّعها</label></span>`}</label>
+          : `<div class="ro who">${personBadge(S.me.name, S.me.title, 'xs')}${esc(S.me.name)}</div><span class="check sm"><input type="checkbox" name="open" value="1" id="new-open"><label for="new-open">بلا مسؤول: أرسلها للمشرف ليوزّعها</label></span>`}</label>
         <label class="field"><span>المرحلة</span><select name="phase">${opts(P, guess)}</select></label>
         <label class="field"><span>موعد التسليم</span><input type="date" name="due" value="${esc(preset.due || par?.due || '')}"></label>
         <label class="field"><span>موعد النشر</span><input type="date" name="publish"></label>
@@ -557,6 +650,7 @@ export function newTask(preset = {}) {
         ${sup && !preset.parent ? `<label class="field"><span>${icon('tree')}مهمة رئيسية</span><select name="parent">${parentOpts(null, '')}</select></label>` : ''}
         <label class="field"><span>قائمة تحقق جاهزة</span><select name="tpl"><option value="">بدون</option>${Object.keys(TEMPLATES).map((k) => `<option>${k}</option>`).join('')}</select></label>
       </div>
+      ${repeatPick(preset.repeat || '')}
       <label class="field"><span>يحتاج إلى (اعتماد/مورد)</span><input name="needs" placeholder="—"></label>
       ${sup ? withBlock({ assignee: preset.assignee || par?.assignee || S.me.name, with: '' }, true) : ''}
       <label class="field"><span>ملاحظات</span><textarea name="notes" rows="2"></textarea></label>
@@ -565,6 +659,7 @@ export function newTask(preset = {}) {
       <footer class="ed-foot"><button class="btn primary shine" type="submit">${icon('plus')}إضافة المهمة</button><button class="btn ghost" type="button" data-close>إلغاء</button></footer>
     </form>`, (panel) => {
     const form = $(panel, 'form');
+    wireRepeat(form);
     form.querySelector('select[name=assignee]')?.addEventListener('change', (e) => {
       form.querySelectorAll('.co-pick .chip').forEach((c) => {
         const box = c.querySelector('input');
@@ -584,7 +679,8 @@ export function newTask(preset = {}) {
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
       if (f.open) f.open = true;
-      const t = await createTask({ ...f, title: f.title.trim(), status: 'لم تبدأ', ...(tpl ? { checklist: TEMPLATES[tpl].map((x) => ({ t: x, d: false })) } : {}) });
+      if (f.repeat) { f.due = ''; f.status = 'قيد التنفيذ'; }
+      const t = await createTask({ ...f, title: f.title.trim(), status: f.status || 'لم تبدأ', ...(tpl ? { checklist: TEMPLATES[tpl].map((x) => ({ t: x, d: false })) } : {}) });
       btn.disabled = false;
       if (t) closeDrawer();
     });

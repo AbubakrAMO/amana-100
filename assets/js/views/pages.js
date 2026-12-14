@@ -2,10 +2,11 @@ import { CONFIG } from '../config.js';
 import { S, isSup, canAdd, isOn, canEdit, statTasks } from '../state.js';
 import {
   esc, today, addDays, isLate, isDone, stats, nTasks, fmtDate, parseISO, MONTHS, WEEKDAYS, phaseMeta, timeAgo,
-  STATUS, relDue, isoOf,
+  STATUS, relDue, isoOf, isRepeat, repeatsOn, dayState, repeatLabel,
 } from '../util.js';
 import { icon } from '../icons.js';
-import { sqRing, taskCard, roleBadge, empty, sectionHead, statusStack, memberTitle } from './common.js';
+import { sqRing, taskCard, roleBadge, empty, sectionHead, statusStack, memberTitle, personBadge } from './common.js';
+import { pickFace } from '../faces.js';
 import { memberCard } from './home.js';
 import { login, saveApproval, adminCall, changePassword } from '../actions.js';
 import { modal, toast } from '../ui.js';
@@ -22,16 +23,22 @@ const pageHead = (eyebrow, ico, title, sub = '', side = '') => `
 /* ------------------------------------------------------------------ my tasks */
 function personBody(name, mine) {
   const t0 = today();
-  const all = S.tasks.filter((t) => isOn(t, name));
+  const everything = S.tasks.filter((t) => isOn(t, name));
+  // recurring work has its own group: it is never late and never «لاحقاً»
+  const daily = everything.filter((t) => isRepeat(t) && !isDone(t));
+  const all = everything.filter((t) => !isRepeat(t) || isDone(t));
   const s = stats(all);
   const groups = [
+    ['يومية ومتكررة', 'repeat', daily, 'rep'],
     ['متأخرة', 'alert', all.filter((t) => isLate(t)), 'bad'],
     ['اليوم وغداً', 'bolt', all.filter((t) => !isDone(t) && t.due >= t0 && t.due <= addDays(t0, 1)), 'hot'],
     ['هذا الأسبوع', 'calendar', all.filter((t) => !isDone(t) && t.due > addDays(t0, 1) && t.due <= addDays(t0, 7)), ''],
     ['لاحقاً', 'clock', all.filter((t) => !isDone(t) && (!t.due || t.due > addDays(t0, 7))), ''],
     ['منجزة', 'check', all.filter(isDone), 'done'],
   ];
-  const sort = (l) => l.sort((a, b) => ((a.due || '9') < (b.due || '9') ? -1 : 1));
+  // daily: today's still-required first, then done/not required today
+  const rank = (t) => (repeatsOn(t) ? { '': 0, done: 1, skip: 2 }[dayState(t)] : 3);
+  const sort = (l) => l.sort((a, b) => (isRepeat(a) ? rank(a) - rank(b) : ((a.due || '9') < (b.due || '9') ? -1 : 1)));
   return `
     <div class="wrap">
       <div class="me-stats rv">
@@ -50,7 +57,7 @@ function personBody(name, mine) {
           <h2>${icon(ico)}${label}<span class="count">${list.length}</span></h2>
           <div class="cards" data-stagger>${sort(list).map((t) => taskCard(t, { showWho: !mine && false, drag: false })).join('')}</div>
         </section>` : '').join('')}
-      ${!all.length ? empty(mine ? 'لا مهام مسندة لك بعد. أضف مهمتك الأولى.' : 'لا مهام مسندة بعد', 'target') : ''}
+      ${!everything.length ? empty(mine ? 'لا مهام مسندة لك بعد. أضف مهمتك الأولى.' : 'لا مهام مسندة بعد', 'target') : ''}
     </div>`;
 }
 
@@ -68,13 +75,23 @@ function todayPlan(name) {
   const t0 = today();
   const d = parseISO(t0);
   const mine = S.tasks.filter((t) => isOn(t, name) && !isDone(t));
+  // today's recurring tasks: still required ones lead the plan; done / not required show ticked
+  const daily = mine.filter((t) => repeatsOn(t, t0)).sort((a, b) => (!!dayState(a, t0)) - (!!dayState(b, t0)));
   const late = mine.filter((t) => isLate(t)).sort((a, b) => (a.due < b.due ? -1 : 1));
   const now = mine.filter((t) => t.due === t0);
   const tom = mine.filter((t) => t.due === addDays(t0, 1));
   const focus = [...late, ...now, ...tom].slice(0, 6);
   const next = mine.filter((t) => t.due > addDays(t0, 1)).sort((a, b) => (a.due < b.due ? -1 : 1))[0];
   const left = Math.max(0, Math.round((new Date(CONFIG.CEREMONY) - Date.now()) / 864e5));
-  const doneToday = S.tasks.filter((t) => isOn(t, name) && isDone(t) && t.doneAt && t.doneAt.slice(0, 10) === t0).length;
+  const doneToday = S.tasks.filter((t) => isOn(t, name) && isDone(t) && t.doneAt && t.doneAt.slice(0, 10) === t0).length
+    + daily.filter((t) => dayState(t, t0) === 'done').length;
+  const dRow = (t) => {
+    const st = dayState(t, t0);
+    return `<li class="rep day-${st || 'due'}" data-open="${esc(t.id)}" tabindex="0" style="--c:${phaseMeta(t.phase).color}">
+      ${canEdit(t) ? `<button class="tp-adv${st === 'done' ? ' on' : ''}" data-advance="${esc(t.id)}" title="${st === 'done' ? 'أُنجزت اليوم · اضغط للتراجع' : 'أنجزتها اليوم'}" aria-label="${esc(t.id)}: أنجزتها اليوم">${icon('check')}</button>` : ''}
+      <span class="tid">${esc(t.id)}</span><p>${esc(t.title)}</p><small>${icon('repeat')}${st === 'done' ? 'أُنجزت اليوم' : st === 'skip' ? 'مستبعدة اليوم' : `يومية · ${esc(repeatLabel(t.repeat))}`}</small>
+    </li>`;
+  };
   const row = (t) => `<li class="${isLate(t) ? 'late' : ''}" data-open="${esc(t.id)}" tabindex="0" style="--c:${phaseMeta(t.phase).color}">
       ${canEdit(t) ? `<button class="tp-adv" data-advance="${esc(t.id)}" title="الخطوة التالية: ${esc(t.status === 'لم تبدأ' ? 'قيد التنفيذ' : t.status === 'قيد التنفيذ' ? 'مراجعة واعتماد' : 'منجزة')}" aria-label="نقل ${esc(t.id)} للحالة التالية">${icon('check')}</button>` : ''}
       <span class="tid">${esc(t.id)}</span><p>${esc(t.title)}</p><small class="${isLate(t) ? 'bad' : ''}">${relDue(t)} · ${esc(t.status)}</small>
@@ -87,7 +104,8 @@ function todayPlan(name) {
     </div>
     <div class="tp-focus">
       <h2>${icon('today')}خطة اليوم</h2>
-      ${focus.length ? `<ol>${focus.map(row).join('')}</ol>` : `<p class="tp-free">${icon('check')}لا شيء مستحق اليوم أو غداً.${next ? ` التالي: <a href="#/t/${esc(next.id)}">${esc(next.id)}</a> ${relDue(next)}.` : ''}</p>`}
+      ${daily.length ? `<ol class="tp-daily" aria-label="مهام اليوم المتكررة">${daily.map(dRow).join('')}</ol>` : ''}
+      ${focus.length ? `<ol>${focus.map(row).join('')}</ol>` : daily.length ? '' : `<p class="tp-free">${icon('check')}لا شيء مستحق اليوم أو غداً.${next ? ` التالي: <a href="#/t/${esc(next.id)}">${esc(next.id)}</a> ${relDue(next)}.` : ''}</p>`}
     </div>
     <aside class="tp-side">
       <h3>${icon('note')}تذكيراتي</h3>
@@ -161,11 +179,11 @@ export const person = {
     if (!m) return pageHead('الفريق', 'users', 'غير موجود', 'هذا الاسم ليس في الفريق الحالي.');
     // colleagues' work is for supervisors only; members see their own page in full
     if (!isSup() && name !== S.me?.name) {
-      return pageHead('الفريق', 'users', `${roleBadge(m.title, 'lg')} ${esc(m.name)}`, esc(m.title)) + `
+      return pageHead('الفريق', 'users', `${personBadge(m.name, m.title, 'lg')} ${esc(m.name)}`, esc(m.title)) + `
         <div class="wrap"><div class="empty-note">${icon('lock')}<p>تفاصيل مهام الزملاء تظهر للمشرفين فقط. تقدر تتواصل مع ${esc(m.name.split(' ')[0])} من محادثة أي مهمة مشتركة بينكم.</p>
         <a class="btn" href="#/me">${icon('target')}مهامي</a></div></div>`;
     }
-    return pageHead('الفريق', 'users', `${roleBadge(m.title, 'lg')} ${esc(m.name)}`, esc(m.title),
+    return pageHead('الفريق', 'users', `${personBadge(m.name, m.title, 'lg')} ${esc(m.name)}`, esc(m.title),
       isSup() ? `<button class="btn primary shine" data-new data-assignee="${esc(m.name)}">${icon('plus')}مهمة لـ${esc(m.name.split(' ')[0])}</button>` : '') + personBody(m.name, false);
   },
 };
@@ -294,7 +312,7 @@ export const admin = {
         <div class="table-wrap"><table class="ttable admin">
           <thead><tr><th>الاسم</th><th>المسمى</th><th>الصلاحية</th><th>آخر دخول</th><th>الجاهزية</th><th>الحالة</th><th></th></tr></thead>
           <tbody id="users">${usersCache ? usersCache.map((u) => `<tr class="${u.active ? '' : 'off'}">
-            <td><span class="who">${roleBadge(u.title, 'xs')}${esc(u.name)}</span></td>
+            <td><button type="button" class="who face-btn" data-face="${esc(u.name)}" title="تغيير صورة ${esc(u.name)}">${personBadge(u.name, u.title, 'xs')}${esc(u.name)}</button></td>
             <td>${esc(u.title)}</td>
             <td><select data-role="${esc(u.name)}">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
             <td class="nowrap">${u.lastLogin ? timeAgo(u.lastLogin) : '<span class="muted">لم يدخل بعد</span>'}${u.mustChange ? '<small>بكلمة مؤقتة</small>' : ''}</td>

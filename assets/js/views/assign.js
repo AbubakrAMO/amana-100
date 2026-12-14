@@ -8,7 +8,7 @@ import { act, saveTask } from '../actions.js';
 import { esc, phaseMeta, fmtDate, relDue, isDone, isLate, roleIcon, today, addDays, timeAgo } from '../util.js';
 import { icon } from '../icons.js';
 import { toast, confirmBox } from '../ui.js';
-import { roleBadge, empty, phaseChip } from './common.js';
+import { roleBadge, personBadge, empty, phaseChip } from './common.js';
 import { openTask } from './editor.js';
 import { ideaToTask, ideaToProject } from './space.js';
 
@@ -96,7 +96,7 @@ function quizHTML() {
       <div class="as-opts" role="group" aria-label="اختر المسؤول">
         ${top.map((o, i) => `<button type="button" class="as-opt${i === 0 ? ' best' : ''}" data-as-pick="${esc(o.m.name)}">
           <span class="as-key">${letters[i]}<small>${i + 1}</small></span>
-          <span class="as-who">${roleBadge(o.m.title, 'sm')}<span><b>${esc(o.m.name)}</b><small>${esc(o.m.title)}</small></span></span>
+          <span class="as-who">${personBadge(o.m.name, o.m.title, 'sm')}<span><b>${esc(o.m.name)}</b><small>${esc(o.m.title)}</small></span></span>
           <span class="as-why">${o.why.map((w) => `<span class="${w.warn ? 'warn' : ''}">${icon(w.ico)}${esc(w.t)}</span>`).join('')}</span>
           ${i === 0 ? '<em class="as-best">الأنسب</em>' : ''}
         </button>`).join('')}

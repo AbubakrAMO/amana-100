@@ -1,10 +1,11 @@
 import { CONFIG } from './config.js';
 import { S, hooks, isSup, canEdit } from './state.js';
-import { MODE, BACKEND, ON_SHEET, resetDemo } from './api.js';
-import { $, esc, nextStatus } from './util.js';
+import { MODE, BACKEND, ON_SHEET, resetDemo, api } from './api.js';
+import { $, esc, nextStatus, isRepeat, repeatsOn, dayState } from './util.js';
 import { icon } from './icons.js';
+import { faceHTML, pickFace } from './faces.js';
 import { closeDrawer, paintSync, setSync, toast } from './ui.js';
-import { refresh, poll, logout, changePassword, saveTask, track, findTask } from './actions.js';
+import { refresh, poll, logout, changePassword, saveTask, track, findTask, setDay } from './actions.js';
 import * as fx from './fx.js';
 import { initNotify, setTitle, liveUp, onSessionChange, announce } from './notify.js';
 import { initPalette, openPalette } from './palette.js';
@@ -163,13 +164,14 @@ function paintHeader() {
     <div class="nav-more"><button type="button" class="${moreOn ? 'on' : ''}" data-more aria-haspopup="true">${icon('menu')}<span>المزيد</span>${moreBadge ? `<em class="nav-badge">${moreBadge}</em>` : ''}</button>
       <div class="nav-menu" hidden>${more.map(link).join('')}</div></div>` : '');
   $('#account').innerHTML = logged && S.me
-    ? `<button class="acct" data-menu aria-haspopup="true">${icon('user')}<span>${esc(S.me.name)}</span></button>
+    ? `<button class="acct" data-menu aria-haspopup="true">${faceHTML(S.me.name, 'xs') || icon('user')}<span>${esc(S.me.name)}</span></button>
        <div class="menu" hidden>
          <p><b>${esc(S.me.name)}</b><small>${esc(S.me.title || '')} · ${S.me.role === 'supervisor' ? 'مشرف' : S.me.role === 'client' ? 'عميل' : 'عضو'}</small></p>
          <a href="#/me">${icon('target')}مهامي</a>
          <a href="#/notes">${icon('note')}ملاحظاتي الخاصة</a>
          <a href="#/suggest">${icon('bulb')}أرسل اقتراحاً</a>
          <a href="app.html">${icon('phone')}تطبيق الجوال</a>
+         <button data-my-face>${icon('user')}صورتي</button>
          <a href="#/settings">${icon('sliders')}الإعدادات والإشعارات</a>
          ${sup ? `<a href="#/admin">${icon('key')}الإدارة والصلاحيات</a>` : ''}
          <button data-palette>${icon('search')}البحث السريع<kbd>Ctrl K</kbd></button>
@@ -203,7 +205,7 @@ document.addEventListener('click', (e) => {
   }
   const moreBtn = t.closest('[data-more]');
   const moreMenu = $('#nav .nav-menu');
-  if (moreBtn && moreMenu) { moreMenu.hidden = !moreMenu.hidden; return; }
+  if (moreBtn && moreMenu) { moreMenu.hidden = !moreMenu.hidden; if (!moreMenu.hidden) placeMenu(moreBtn, moreMenu); return; }
   if (moreMenu && !moreMenu.hidden && !t.closest('.nav-menu')) moreMenu.hidden = true;
   if (moreMenu && t.closest('.nav-menu a')) moreMenu.hidden = true;
   const menuBtn = t.closest('[data-menu]');
@@ -215,14 +217,52 @@ document.addEventListener('click', (e) => {
   if (t.closest('[data-tour]')) { if (menu) menu.hidden = true; tour(true); return; }
   if (t.closest('[data-logout]')) { logout(); onSessionChange(); return; }
   if (t.closest('[data-pw]')) { changePassword(); return; }
+  const fb = t.closest('[data-my-face],[data-face]');
+  if (fb && S.me) {
+    if (menu) menu.hidden = true;
+    const who = fb.dataset.face || S.me.name;
+    pickFace((a, b) => api.call(a, { token: S.token, ...b }), { name: who, self: who === S.me.name })
+      .then((av) => { if (av !== null) { const m = S.team.find((x) => x.name === who); if (m) m.av = av; if (who === S.me.name) S.me.av = av; paintHeader(); soft(); } });
+    return;
+  }
   if (t.closest('[data-reset-demo]')) { resetDemo(); location.reload(); return; }
   if (t.closest('[data-theme-toggle]')) toggleTheme();
 });
+
+/* «المزيد»: the top bar scrolls sideways on smaller screens and would clip the menu, so it floats (fixed)
+   under its button and is kept inside the window */
+function placeMenu(btn, menu) {
+  const r = btn.getBoundingClientRect();
+  menu.classList.add('float');
+  const w = menu.offsetWidth;
+  const h = menu.offsetHeight;
+  const pad = 8;
+  // RTL: line the menu's left edge up with the button's left edge, then keep it on screen
+  const left = Math.min(Math.max(pad, r.left), innerWidth - w - pad);
+  const below = r.bottom + 6;
+  const top = below + h > innerHeight - pad && r.top - h - 6 > pad ? r.top - h - 6 : below;
+  Object.assign(menu.style, { left: `${Math.max(pad, left)}px`, top: `${top}px`, maxHeight: `${innerHeight - top - pad}px` });
+}
+// follows its button when the page or the bar scrolls, or the window (or a phone's address bar) resizes
+const keepMore = () => { const m = $('#nav .nav-menu'); const b = $('[data-more]'); if (m && b && !m.hidden) placeMenu(b, m); };
+addEventListener('resize', keepMore);
+document.addEventListener('scroll', keepMore, { capture: true, passive: true });
 
 /** one-click «next status», with a gold burst on done and an undo */
 async function advance(id, el) {
   const task = S.tasks.find((x) => x.id === id);
   if (!task || !canEdit(task)) return;
+  // a recurring task: the check is «أنجزتها اليوم» (and a second click takes it back)
+  if (isRepeat(task)) {
+    if (!repeatsOn(task)) { toast('ليست مطلوبة اليوم', 'info'); return; }
+    const prev = dayState(task);
+    const st = prev === 'done' ? '' : 'done';
+    if (st) burstFrom(el);
+    if (await setDay(id, st, { quiet: true })) {
+      toast(st ? `${id}: أُنجزت اليوم 🎉` : `${id}: رجعت مطلوبة اليوم`, st ? 'gold' : 'ok', 5000, { label: 'تراجع', run: () => setDay(id, prev, { quiet: true }) });
+    }
+    return;
+  }
   const nxt = nextStatus(task.status);
   if (nxt === task.status) { toast('المهمة منجزة بالفعل', 'info'); return; }
   const prev = task.status;

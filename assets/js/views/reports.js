@@ -5,7 +5,7 @@ import { S, isSup, isOn } from '../state.js';
 import { api } from '../api.js';
 import { esc, stats, today, diffDays, isLate, isDone, ALL_PHASES, fmtDate } from '../util.js';
 import { icon } from '../icons.js';
-import { roleBadge, memberTitle } from './common.js';
+import { roleBadge, personBadge, memberTitle } from './common.js';
 import { toast } from '../ui.js';
 import { track } from '../actions.js';
 import { burnupData, burnupSVG, wireBurnup, columnsSVG, statusLegend, statusBar, wireTips, hideTip, doneDay } from '../viz.js';
@@ -103,7 +103,7 @@ function byPerson() {
     ${statusLegend()}
     <div class="table-wrap"><table class="rep-table people"><thead><tr><th>الموظف</th><th>المهام</th><th>التوزيع</th><th>الإنجاز</th><th>متأخرة</th><th>نشاط 7 أيام</th></tr></thead><tbody>
       ${rows.map(({ m, list, s, act }) => `<tr${S.scope === 'full' ? ` data-href="#/p/${encodeURIComponent(m.name)}"` : ''} tabindex="0">
-        <th><span class="who">${roleBadge(m.title || memberTitle(m.name), 'xs')}${esc(m.name)}</span></th>
+        <th><span class="who">${personBadge(m.name, m.title, 'xs')}${esc(m.name)}</span></th>
         <td class="num">${list.length}</td>
         <td>${statusBar(list)}</td>
         <td class="num">${s.pct}٪</td>

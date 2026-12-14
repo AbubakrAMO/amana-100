@@ -472,3 +472,71 @@ body.m dialog.modal { margin-bottom: max(16px, env(safe-area-inset-bottom)); }
 :root.still .m-panel { transition-duration: .01ms; }
 :root.still .mt-in { transition: none; }
 :root.still .mn-in, :root.still .mn-in.next, :root.still .mn-in.lv-urgent { animation: none; }
+
+/* recurring tasks («متكررة») */
+.m-task.rep .mt-due { display: inline-flex; align-items: center; gap: 3px; color: var(--sa); font-weight: 600; }
+.m-task.rep .mt-due .ico { width: 12px; height: 12px; }
+.m-task.day-done .mt-due { color: var(--ok); }
+.m-task.day-skip .mt-due, .m-task.day-off .mt-due { color: var(--faint); }
+.m-task.day-done .mt-body b { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mute) 60%, transparent); color: var(--mute); }
+.m-task.day-skip, .m-task.day-off { opacity: .7; }
+.mt-adv.on { background: var(--ok); border-color: var(--ok); color: #fff; }
+.m-daily h2 small { color: var(--sa); }
+.ms-day { border: 1px solid var(--rule); border-inline-start: 4px solid var(--sa); padding: 12px 14px; margin: 12px 0; display: grid; gap: 10px; background: color-mix(in srgb, var(--sa) 7%, var(--card)); }
+.ms-day.st-done { border-inline-start-color: var(--ok); background: color-mix(in srgb, var(--ok) 9%, var(--card)); }
+.ms-day.st-skip, .ms-day.off { border-inline-start-color: var(--faint); background: var(--bg2); }
+.ms-day h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
+.ms-day h3 .ico { width: 16px; height: 16px; color: var(--sa); }
+.ms-day p { margin: 0; color: var(--mute); font-size: 14px; }
+.ms-day-act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ms-day-act .btn { height: 46px; justify-content: center; }
+.ms-day .day-dots { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ms-day .dd { display: grid; justify-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--mute); font: inherit; cursor: pointer; }
+.ms-day .dd i { width: 28px; height: 28px; border: 1.5px solid var(--rule); background: var(--card); display: block; }
+.ms-day .dd small { font-size: 11px; }
+.ms-day .dd-done i { background: var(--ok); border-color: var(--ok); }
+.ms-day .dd-skip i { background: repeating-linear-gradient(135deg, var(--bg2) 0 3px, color-mix(in srgb, var(--faint) 45%, transparent) 3px 5px); border-color: var(--faint); }
+.ms-day .dd-none:not(.today) i { border-color: color-mix(in srgb, var(--bad) 55%, var(--rule)); }
+.ms-day .dd.today i { outline: 2px solid var(--sa); outline-offset: 2px; }
+/* nothing may push the app sideways on any phone */
+body { overflow-x: clip; }
+
+/* pictures (shared picker from faces.js) */
+/* ---------- a person's picture (photo or symbol), same sizes as .role-ico ---------- */
+.face { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; overflow: hidden; border-radius: 50%; background: var(--bg2); border: 1px solid var(--rule); vertical-align: middle; }
+.face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.face.sym { font-size: 22px; line-height: 1; background: color-mix(in srgb, var(--sa) 12%, var(--card)); border-color: color-mix(in srgb, var(--sa) 35%, var(--rule)); }
+.face.xs { width: 22px; height: 22px; }
+.face.sym.xs { font-size: 13px; }
+.face.sm { width: 30px; height: 30px; }
+.face.sym.sm { font-size: 17px; }
+.face.lg { width: 50px; height: 50px; }
+.face.sym.lg { font-size: 28px; }
+.face.xl { width: 84px; height: 84px; }
+.face.sym.xl { font-size: 44px; }
+.face.none { font: 700 34px var(--fs); color: var(--mute); }
+.face-btn { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.face-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* the picker */
+.fp { display: grid; gap: 12px; }
+.fp-now { display: flex; align-items: center; gap: 14px; }
+.fp-now p { margin: 0; }
+.fp-prev:empty::before { content: ""; display: block; width: 84px; height: 84px; border-radius: 50%; background: var(--bg2); }
+.fp-up { justify-self: start; cursor: pointer; }
+.fp-h { margin: 4px 0 0; font-size: 13px; color: var(--mute); }
+.fp-syms { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.fp-sym { position: relative; cursor: pointer; }
+.fp-sym input { position: absolute; opacity: 0; pointer-events: none; }
+.fp-sym span { display: grid; place-items: center; height: 44px; font-size: 24px; border: 1px solid var(--rule); background: var(--card); border-radius: 50%; transition: border-color .15s, transform .15s; }
+.fp-sym:hover span { transform: scale(1.06); }
+.fp-sym input:checked + span { border: 2px solid var(--sa); background: color-mix(in srgb, var(--sa) 14%, var(--card)); }
+.fp-sym input:focus-visible + span { outline: 2px solid var(--sa); outline-offset: 2px; }
+
+.m-av.pic, .m-av.sym { background: var(--bg2); border-radius: 50%; overflow: hidden; }
+.m-av.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.m-av.sym { font-size: 18px; color: inherit; background: color-mix(in srgb, var(--sa) 14%, var(--card)); }
+.m-av.sym.xs { font-size: 12px; }
+.m-av.sym.lg { font-size: 36px; }
+.m-prof-av { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
+.m-prof-av i { position: absolute; inset-inline-start: -4px; bottom: -4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--sa); color: #0a0820; box-shadow: 0 0 0 2px var(--card); }
+.m-prof-av i .ico { width: 14px; height: 14px; }

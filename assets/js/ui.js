@@ -1,4 +1,4 @@
-import { $, esc, timeAgo } from './util.js';
+import { $, esc, timeAgo, today, fmtDate } from './util.js';
 import { icon } from './icons.js';
 import { S } from './state.js';
 
@@ -42,6 +42,8 @@ export function modal({ title, body, actions = [{ label: 'حسناً', value: tr
       const msg = a.validate?.(form);
       if (msg) { e.preventDefault(); err.textContent = msg; err.hidden = false; return; }
       result = typeof a.value === 'function' ? a.value(form) : a.value;
+      // answer at once: some browsers deliver «close» late (a throttled tab), and nothing should wait on it
+      resolve(result);
     });
     d.addEventListener('close', () => { resolve(result); d.remove(); });
     onMount?.(d);
@@ -113,6 +115,11 @@ export function describeActivity(a) {
     case 'فكرة': return a.field === 'حذف' ? `حذف فكرة «${(a.from || '').slice(0, 50)}» من الخريطة الذهنية`
       : a.field === 'تحويل لمهمة' ? `حوّل فكرة «${(a.from || '').slice(0, 50)}» إلى المهمة ${a.to}` : `أضاف فكرة إلى الخريطة الذهنية: «${(a.to || '').slice(0, 60)}»`;
     case 'ربط': return `ربط عنصرين في الخريطة الذهنية${a.to ? ` («${a.to}»)` : ''}`;
+    case 'صورة': return a.id === a.by ? (a.field === 'إزالة' ? 'أزال صورته' : `غيّر ${a.field === 'رمز' ? 'رمزه' : 'صورته'}`) : `غيّر صورة ${a.id}`;
+    case 'يومي': {
+      const day = a.field === today() ? 'اليوم' : a.field ? `يوم ${fmtDate(a.field)}` : 'اليوم';
+      return a.to === 'أُنجزت' ? `أنجز ${what} ${day}` : a.to === 'مستبعدة' ? `استبعد ${what} ${day}` : `أعاد ${what} مطلوبة ${day}`;
+    }
     case 'أرشفة': case 'استرجاع': {
       const kind = a.field === 'المشروع' ? 'مشروع' : a.field === 'الفكرة' ? 'فكرة' : 'المهمة';
       const name = `«${(a.to || a.id || '').slice(0, 50)}»`;
