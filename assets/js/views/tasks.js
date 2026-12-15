@@ -152,7 +152,8 @@ export const tasks = {
           <h1>كل مهام الحملة</h1>
           <p id="ph-sum">${summary()}</p>
         </div>
-        ${canAdd() ? `<button class="btn primary shine" data-new>${icon('plus')}مهمة جديدة</button>` : ''}
+        <div class="ph-acts">${S.scope === 'full' ? `<button class="btn ghost" data-excel title="تصدير واستيراد وقالب فارغ">${icon('sheet')}Excel</button>` : ''}
+        ${canAdd() ? `<button class="btn primary shine" data-new>${icon('plus')}مهمة جديدة</button>` : ''}</div>
       </div>
     </section>
     <div class="wrap">

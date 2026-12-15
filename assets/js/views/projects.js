@@ -132,7 +132,8 @@ export const projects = {
           <h1>مشاريع الحملة</h1>
           <p>${live} مشروع · ${active} نشط · ${nTasks(all.filter((t) => t.project).length)} داخل المشاريع${live < S.projects.length ? ` · <a href="#/archive" class="muted">${S.projects.length - live} في الأرشيف</a>` : ''}</p>
         </div>
-        ${sup ? `<button class="btn primary shine" data-proj-new>${icon('plus')}مشروع جديد</button>` : ''}
+        <div class="ph-acts">${S.scope === 'full' ? `<button class="btn ghost" data-excel title="تصدير واستيراد وقالب فارغ">${icon('sheet')}Excel</button>` : ''}
+        ${sup ? `<button class="btn primary shine" data-proj-new>${icon('plus')}مشروع جديد</button>` : ''}</div>
       </div>
     </section>
     <div class="wrap">

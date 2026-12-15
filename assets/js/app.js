@@ -196,6 +196,7 @@ document.addEventListener('click', (e) => {
     advance(adv.dataset.advance, adv);
     return;
   }
+  if (t.closest('[data-excel]')) { import('./views/excel.js').then((m) => m.excelMenu()); return; }
   const nw = t.closest('[data-new]');
   if (nw) { newTask({ assignee: nw.dataset.assignee }); return; }
   const open = t.closest('[data-open]');

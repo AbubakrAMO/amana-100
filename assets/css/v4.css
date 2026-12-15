@@ -401,3 +401,30 @@ body { overflow-x: clip; }
 .fp-sym:hover span { transform: scale(1.06); }
 .fp-sym input:checked + span { border: 2px solid var(--sa); background: color-mix(in srgb, var(--sa) 14%, var(--card)); }
 .fp-sym input:focus-visible + span { outline: 2px solid var(--sa); outline-offset: 2px; }
+
+/* ---------- Excel: menu, import preview ---------- */
+.ph-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.modal:has(.xl-menu) footer { display: none; }
+.xl-menu { display: grid; gap: 10px; }
+.xl-opt { display: flex; gap: 12px; align-items: flex-start; text-align: start; padding: 14px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, transform .15s; }
+.xl-opt:hover, .xl-opt:focus-visible { border-color: var(--sa); transform: translateY(-1px); }
+.xl-opt > .ico { width: 26px; height: 26px; flex: none; color: var(--sa); margin-top: 2px; }
+.xl-opt b { display: block; font-size: 15px; }
+.xl-opt small { display: block; color: var(--mute); margin-top: 3px; line-height: 1.6; }
+.xl-prev { display: grid; gap: 12px; }
+.xl-prev p { margin: 0; }
+.xl-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.xl-sum li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.xl-sum .ico { width: 18px; height: 18px; color: var(--sa); flex: none; }
+.xl-sum .chip { font-size: 12px; padding: 2px 8px; border: 1px solid var(--rule); background: var(--bg2); }
+.xl-table { max-height: 46vh; overflow: auto; border: 1px solid var(--rule); }
+.xl-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.xl-table th, .xl-table td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.xl-table th { position: sticky; top: 0; background: var(--bg2); font-weight: 700; }
+.xl-warn summary { cursor: pointer; display: flex; gap: 6px; align-items: center; color: var(--warn, #c77d1a); }
+.xl-warn summary .ico { width: 16px; height: 16px; }
+.xl-warn ul, .xl-fails { margin: 6px 0 0; padding-inline-start: 20px; font-size: 13px; line-height: 1.7; }
+.xl-table td[dir=ltr] { white-space: nowrap; }
+.page-head .ph-acts .btn.ghost { color: #fff; border-color: rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .06); }
+.page-head .ph-acts .btn.ghost:hover { border-color: var(--sa); background: rgba(255, 255, 255, .12); }
+.page-head .ph-acts .btn.ghost .ico { color: var(--sa); }

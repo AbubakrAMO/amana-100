@@ -250,7 +250,7 @@ const demo = (() => {
         const open = s.open === true || (sup && 'assignee' in s && !s.assignee);
         const assignee = open ? '' : sup ? s.assignee || u.name : u.name;
         const w = sup ? [...new Set((Array.isArray(s.with) ? s.with : String(s.with || '').split(/[،,]/)).map((x) => x.trim()).filter((x) => x && x !== assignee))].join('، ') : '';
-        const t = { id: letter + n, phase: s.phase, assignee, role: db.users.find((x) => x.name === assignee)?.title || '', title: s.title.trim(), priority: s.priority || '2 - مهمة', due: normRep(s.repeat) ? '' : s.due || '', publish: s.publish || '', needs: s.needs || '', status: s.status || 'لم تبدأ', notes: s.notes || '', supNote: sup ? String(s.supNote || '').trim() : '', with: w, project: s.project || '', createdBy: u.name, repeat: normRep(s.repeat), repeatSince: normRep(s.repeat) ? today() : '', days: {} };
+        const t = { id: letter + n, phase: s.phase, assignee, role: db.users.find((x) => x.name === assignee)?.title || '', title: s.title.trim(), priority: s.priority || '2 - مهمة', due: normRep(s.repeat) ? '' : s.due || '', publish: s.publish || '', needs: s.needs || '', status: s.status || 'لم تبدأ', notes: s.notes || '', supNote: sup ? String(s.supNote || '').trim() : '', with: w, project: s.project || '', checklist: Array.isArray(s.checklist) ? s.checklist.filter((x) => x && String(x.t || '').trim()).map((x) => ({ t: String(x.t).trim(), d: !!x.d })) : [], createdBy: u.name, repeat: normRep(s.repeat), repeatSince: normRep(s.repeat) ? today() : '', days: {} };
         db.tasks.push(t);
         log(u.name, 'إضافة', t.id, 'المهمة', '', t.title);
         bump();
