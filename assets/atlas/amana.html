@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أطلس الإلهام | أمانة جدة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE   a working studio tool for Jeddah Municipality's content team, by iFocus: crisp, civic, confident
+   IDEA    a transit atlas seen through glass: regions are metro lines, accounts their stations, the daily round the hub
+   PICTURE the live metro map on a deep Amanah-indigo field, framed by sharp glass panels
+   COLOUR  Amanah identity: indigo #3F2B84 field, blue #2174A1 glow, teal #0AAAB7 accent; white or night-indigo below
+   TYPE    Thmanyah Sans / Serif Display when installed, else IBM Plex Sans Arabic (the Amanah's own web font)
+   LAYOUT  sharp edges everywhere, frosted panels over soft brand glows; title, figures, full-width map; bands below */
+:root{color-scheme:light dark;--fs:"Thmanyah Sans","thmanyah sans","IBM Plex Sans Arabic",Tahoma,system-ui,sans-serif;--fd:"Thmanyah Serif Display","Thmanyah Sans","IBM Plex Sans Arabic",system-ui,sans-serif;--bg:light-dark(#ffffff,#0a0820);--ink:light-dark(#130d38,#f2f0ff);--mute:light-dark(#4f4a78,#aaa4d8);--panel:light-dark(#f4f3fb,#100d2c);--rule:light-dark(#dcd9ee,#2a2560);--card:light-dark(#ffffff,#141038);--hero:light-dark(#2b1d70,#1b1450);--hero2:light-dark(#1d1452,#100b30);--lime:#d4f5f2;--act:light-dark(#00737d,#4fe3d6);--actbg:light-dark(#3F2B84,#2ee6d6);--onpri:light-dark(#ffffff,#0a0820);--warn:light-dark(#b42318,#ff8f80);--focus:light-dark(#008a96,#2ee6d6);--glass:light-dark(rgba(255,255,255,.66),rgba(26,21,70,.55));--gline:light-dark(rgba(43,29,112,.15),rgba(255,255,255,.12));--hi:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.07));--sa:#2ee6d6;--gu:#7fb2ff;--ar:#ff8f6b;--wo:#ffd166;--on:#130d38}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--fs);overflow-x:clip}
+h1,h2,h3{font-family:var(--fd);line-height:1.15;margin:0;font-weight:700}
+a{color:inherit}
+img,video{max-width:100%}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:square;stroke-linejoin:miter;flex:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.top{position:sticky;top:0;z-index:30;background:var(--hero2);color:#fff;display:flex;align-items:center;gap:8px 20px;padding:8px max(5vw,16px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font:700 19px var(--fd);color:#fff;text-decoration:none;min-height:44px}
+.brand i{width:24px;height:24px;border-radius:0;border:6px solid var(--sa);background:#fff}
+.nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-inline-start:auto}
+.nav a{flex:none;color:var(--lime);text-decoration:none;padding:10px 12px;border-radius:0;font-size:15px}
+.nav a:hover,.nav a.on{background:rgba(255,255,255,.13);color:#fff}
+.hero{background:var(--hero);color:#fff;padding:clamp(22px,4vw,44px) max(5vw,16px) 8px}
+.hh{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:flex-end;justify-content:space-between;max-width:1240px;margin:0 auto}
+.hero h1{font-size:clamp(36px,5vw,54px);text-wrap:balance}
+.hero p{margin:10px 0 0;max-width:62ch;color:var(--lime);font-size:17px}
+.figs{display:grid;grid-template-columns:repeat(4,auto);gap:6px 30px}
+.figs b{display:block;font:700 clamp(28px,3vw,38px)/1.05 var(--fd);color:#fff;font-variant-numeric:tabular-nums}
+.figs span{font-size:14px;color:var(--lime)}
+.map{position:relative;height:clamp(250px,32vw,350px);max-width:1240px;margin:14px auto 0}
+.map svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.map text{font-family:var(--fd);paint-order:stroke;stroke:var(--hero);stroke-width:4px;stroke-linejoin:round}
+.map text.ns{stroke:none}
+.ln{cursor:pointer;outline:none}
+.ln .l{transition:stroke-width .15s,opacity .2s}
+.ln:hover .l,.ln:focus-visible .l{stroke-width:12}
+.ln.dim{opacity:.32}
+.hub{cursor:pointer}
+.draw .l{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.5s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.draw .l{animation:none;stroke-dashoffset:0}}
+.maphint{max-width:1240px;margin:0 auto;padding:4px 0 14px;font-size:14px;color:var(--lime)}
+.band{padding:clamp(30px,4.5vw,60px) max(5vw,16px)}
+.alt{background:var(--panel)}
+.wrap{max-width:1240px;margin:0 auto}
+.sh{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
+.sh h2{font-size:clamp(30px,3.4vw,42px)}
+.sh p{margin:8px 0 0;color:var(--mute);max-width:64ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:0;border:1px solid var(--rule);background:var(--card);color:var(--ink);font:600 15px var(--fs);cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--actbg);border-color:var(--actbg);color:#fff}
+.btn.sm{min-height:40px;padding:6px 12px;font-size:14px}
+input,select,textarea{font:16px var(--fs);color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:0;min-height:44px;padding:8px 12px;width:100%}
+textarea{min-height:90px;resize:vertical}
+label.f{display:grid;gap:6px;font-size:14px;font-weight:600}
+.fbar{display:grid;gap:10px;background:var(--panel);border:1px solid var(--rule);border-radius:0;padding:14px}
+.frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.frow>.grow{flex:1 1 240px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.chips.wrapc{flex-wrap:wrap;overflow:visible}
+.chip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:6px 14px;border-radius:0;border:1px solid var(--rule);background:var(--card);color:var(--ink);font:500 14px var(--fs);cursor:pointer;white-space:nowrap}
+.chip small{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] small{color:inherit;opacity:.75}
+.chip .dot{width:12px;height:12px;border-radius:0;box-shadow:0 0 0 2px var(--on) inset}
+.lbl{font-size:13px;color:var(--mute);font-weight:600;flex:none;width:4.6em}
+.rescount{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;color:var(--mute);font-size:15px}
+.spot{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 18px;align-items:center;background:var(--lime);color:var(--on);border-radius:0;padding:16px 18px;margin-bottom:14px}
+.spot .mono{width:60px;height:60px;font-size:28px}
+.spot h3{font-size:20px}
+.spot p{margin:2px 0 0;font-size:15px}
+.spot .k{font-size:13px;font-weight:600;opacity:.8}
+.spot .acts{grid-column:auto}
+.spot .ab{background:#fff;border-color:transparent;color:var(--on)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;margin-top:14px}
+.card{display:flex;flex-direction:column;gap:10px;background:var(--card);border:1px solid var(--rule);border-radius:0;padding:14px}
+.card:hover{border-color:var(--mute)}
+.ch{display:flex;gap:12px;align-items:flex-start}
+.mono{flex:none;width:52px;height:52px;border-radius:0;display:grid;place-items:center;color:var(--on);font:700 24px/1 var(--fd);box-shadow:0 0 0 3px var(--card),0 0 0 5px currentColor}
+.who{flex:1;display:grid;gap:1px}
+.nm{all:unset;cursor:pointer;font:600 16px/1.35 var(--fs);color:var(--ink)}
+.nm:hover{text-decoration:underline}
+.nm:focus-visible{outline:3px solid var(--focus)}
+.en{font-size:13px;color:var(--mute);direction:ltr;text-align:right}
+.hd{font-size:14px;color:var(--mute);text-decoration:none;direction:ltr;unicode-bidi:isolate;justify-self:start}
+.hd:hover{color:var(--act)}
+.fav{all:unset;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;border-radius:0;color:var(--mute)}
+.fav:hover{background:var(--panel)}
+.fav[aria-pressed=true]{color:var(--act)}
+.fav[aria-pressed=true] .i{fill:currentColor}
+.meta{font-size:13px;color:var(--mute)}
+.row2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pips{display:inline-flex;gap:3px;margin-inline-end:4px}
+.pips i{width:9px;height:9px;border-radius:0;border:2px solid var(--ink)}
+.pips i.on{background:var(--ink)}
+.tg{font-size:13px;padding:2px 9px;border-radius:0;background:var(--panel);border:1px solid var(--rule);white-space:nowrap}
+.tg.warn{border-color:var(--act);color:var(--act)}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:auto}
+.ab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:0;border:1px solid var(--rule);text-decoration:none;font-size:13px;color:var(--ink);min-height:48px;justify-content:center}
+.ab:hover{border-color:var(--act);color:var(--act)}
+.more{display:flex;justify-content:center;margin-top:18px}
+.empty{padding:40px 16px;text-align:center;color:var(--mute);border:1px dashed var(--rule);border-radius:0;margin-top:14px}
+.daily{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:20px;align-items:start}
+.ctl{display:grid;gap:14px;background:var(--card);border:1px solid var(--rule);border-radius:0;padding:16px}
+@media(min-width:900px){.ctl{position:sticky;top:84px}}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg .chip{min-height:38px;padding:5px 12px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.presets .chip{background:var(--lime);color:var(--on);border-color:transparent}
+.prog{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.bar{flex:1 1 180px;height:12px;border-radius:0;background:var(--rule);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--actbg);border-radius:0;transition:width .3s}
+.prog b{font:700 22px var(--fd);font-variant-numeric:tabular-nums}
+.batches{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
+.batch{display:grid;gap:8px;background:var(--card);border:1px solid var(--rule);border-radius:0;padding:16px;align-content:start}
+.batch h3{font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.batch h3 small{font:500 14px var(--fs);color:var(--mute)}
+.batch p{margin:0;font-size:14px;color:var(--mute)}
+.batch .bt{display:flex;gap:6px;margin-top:4px}
+.batch .bt a{flex:1}
+.batch.done{background:var(--panel)}
+.batch.done h3::after{content:"تمت المراجعة";font:600 13px var(--fs);color:var(--act)}
+.note{font-size:14px;color:var(--mute);margin-top:16px;max-width:80ch}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:12px}
+.occ{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 16px;background:var(--card);border:1px solid var(--rule);border-radius:0;padding:16px}
+.occ .dt{grid-row:span 4;text-align:center;border-inline-end:1px solid var(--rule);padding-inline-end:12px}
+.occ .dt b{font:700 40px/1 var(--fd);display:block;font-variant-numeric:tabular-nums}
+.occ .dt span{font-size:14px;color:var(--mute);display:block}
+.occ h3{font-size:19px}
+.occ .cd{font-size:14px;color:var(--mute)}
+.occ .cd b{color:var(--act)}
+.occ ul{margin:0;padding-inline-start:18px;font-size:15px}
+.occ .bt{display:flex;flex-wrap:wrap;gap:6px}
+.occ.first{grid-column:1/-1;background:var(--hero);color:#fff;border-color:transparent}
+.occ.first .dt{border-color:rgba(255,255,255,.25)}
+.occ.first .dt span,.occ.first .cd{color:var(--lime)}
+.occ.first .cd b{color:var(--sa)}
+.occ.first h3{font-size:26px}
+.occ.first .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
+.occ.season{border-style:dashed}
+.gen{background:var(--hero);color:#fff;border-radius:0;padding:clamp(16px,3vw,30px)}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.slot{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);border-radius:0;padding:14px;min-height:150px;display:flex;flex-direction:column;gap:10px}
+.slot .k{color:var(--lime);font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.slot .k span{display:flex;align-items:center;gap:8px}
+.slot .k span i{width:12px;height:12px;border-radius:0;border:3px solid}
+.slot .v{font:600 20px/1.35 var(--fd)}
+.slot.locked{border-color:var(--sa);background:rgba(198,244,50,.1)}
+.lock{all:unset;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;border-radius:0;color:var(--lime)}
+.lock:hover{background:rgba(255,255,255,.12)}
+.lock[aria-pressed=true]{color:var(--sa)}
+.roll .slot:not(.locked) .v{animation:roll .35s ease}
+@keyframes roll{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){.roll .slot .v{animation:none}}
+.brief{margin:18px 0 0;font-size:18px;line-height:1.7;max-width:80ch}
+.gbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.gbt .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
+.gbt .btn.pri{background:var(--sa);border-color:var(--sa);color:var(--on)}
+.btool{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.drop{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;border:2px dashed var(--rule);border-radius:0;padding:18px;text-align:center;color:var(--mute);margin:14px 0}
+.drop.on{border-color:var(--act);color:var(--ink);background:var(--panel)}
+.mason{columns:4 250px;column-gap:14px;margin-top:14px}
+.bi{break-inside:avoid;margin-bottom:14px;background:var(--card);border:1px solid var(--rule);border-radius:0;overflow:hidden;display:inline-block;width:100%}
+.bi img,.bi video{display:block;width:100%;height:auto;background:#06110e;cursor:zoom-in}
+.bi .bb{padding:12px 14px;display:grid;gap:6px}
+.bi .bb h3{font-size:16px}
+.bi .bb p{margin:0;font-size:15px}
+.bi.idea{background:var(--lime);color:var(--on);border-color:transparent}
+.bi.idea .tg{background:rgba(255,255,255,.6);border-color:transparent;color:var(--on)}
+.bi .bx{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.bi .src{font-size:13px;color:inherit;opacity:.8}
+.show{position:fixed;inset:0;z-index:60;background:#04140f;color:#fff;display:none;grid-template-rows:minmax(0,1fr) auto}
+.show.on{display:grid}
+.stage{display:grid;place-items:center;padding:clamp(12px,3vw,40px);min-height:0}
+.stage img,.stage video{max-width:100%;max-height:calc(100vh - 140px);object-fit:contain;border-radius:0}
+.stage .big{font:600 clamp(24px,4vw,46px)/1.35 var(--fd);max-width:28ch;text-align:center;text-wrap:balance}
+.sbar{display:flex;align-items:center;gap:10px;padding:12px max(3vw,16px);flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.15)}
+.sbar .cap{flex:1 1 220px;font-size:15px;color:var(--lime)}
+.sbar .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff}
+.specs{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+.tbl{overflow-x:auto;background:var(--card);border:1px solid var(--rule);border-radius:0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:right;padding:11px 14px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.n{white-space:nowrap;font-weight:600;direction:ltr;text-align:left;unicode-bidi:isolate}
+.check{background:var(--card);border:1px solid var(--rule);border-radius:0;padding:16px}
+.check h3{font-size:19px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.check label{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--rule);font-size:15px;cursor:pointer}
+.check label:last-of-type{border-bottom:0}
+.check input{width:20px;height:20px;min-height:0;flex:none;margin-top:3px;accent-color:var(--actbg)}
+.check input:checked+span{color:var(--mute);text-decoration:line-through}
+footer{background:var(--hero2);color:var(--lime);padding:36px max(5vw,16px)}
+footer .wrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px}
+footer h3{color:#fff;font-size:20px;margin-bottom:8px}
+footer p{margin:0 0 8px;font-size:15px}
+footer .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff}
+dialog{border:0;border-radius:0;padding:0;width:min(700px,calc(100vw - 24px));max-height:calc(100vh - 24px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,22,18,.62)}
+.dh{background:var(--hero);color:#fff;padding:18px 20px;display:flex;gap:14px;align-items:flex-start}
+.dh .who{gap:2px}
+.dh h3{font-size:22px}
+.dh .en,.dh .hd,.dh .meta{color:var(--lime)}
+.dh .x{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border-radius:0;margin-inline-start:auto;flex:none}
+.dh .x:hover{background:rgba(255,255,255,.12)}
+.db{padding:18px 20px;display:grid;gap:18px;overflow:auto;max-height:calc(100vh - 160px)}
+.db h4{margin:0 0 8px;font:600 15px var(--fd)}
+.ql{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ql .ab{flex-direction:row;gap:8px;font-size:14px;padding:8px}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.hint{margin:0;padding-inline-start:18px;font-size:15px}
+.sim{display:flex;flex-wrap:wrap;gap:6px}
+.dfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:0;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:80}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.xstate{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.xstate::before{content:"";width:10px;height:10px;border-radius:0;background:var(--wo);flex:none}
+.xstate.ok::before{background:#2fbf71}
+.xstate.no::before{background:var(--act)}
+.emb{display:flex;justify-content:center;background:var(--panel);min-height:90px;padding:4px}
+.emb>*{margin:0!important}
+.qadd{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 4px}
+.qadd input{flex:1 1 260px;width:auto}
+.lists{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--rule);border-radius:0;padding:16px;display:grid;gap:12px}
+.panel h3{font-size:20px}
+.lrow{display:grid;gap:8px;border:1px solid var(--rule);border-radius:0;padding:12px}
+.lrow>.frow{justify-content:space-between}
+.tl{border:1px solid var(--rule);border-radius:0;overflow:hidden;background:var(--card);min-height:80px}
+.steps{margin:0;padding-inline-start:20px;font-size:15px}
+.lb{max-height:480px;overflow:auto;border:1px solid var(--rule);border-radius:0}
+.lb label{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--rule);font-size:15px;cursor:pointer}
+.lb label:last-child{border-bottom:0}
+.lb input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--actbg)}
+.lb a{margin-inline-start:auto;font-size:14px;color:var(--mute);direction:ltr;text-decoration:none}
+.lb a:hover{color:var(--act)}
+.stage .emb{background:transparent;width:min(560px,100%);max-height:calc(100vh - 140px);overflow:auto}
+@media(max-width:900px){.daily,.specs,.lists,footer .wrap{grid-template-columns:minmax(0,1fr)}.slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.nav{width:100%;margin:0}.top{padding-block:4px}.spot{grid-template-columns:auto minmax(0,1fr)}.spot .acts{grid-column:1/-1}}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,auto);gap:10px 28px}.slots{grid-template-columns:minmax(0,1fr)}.ql{grid-template-columns:repeat(2,minmax(0,1fr))}.lbl{width:auto}.occ{grid-template-columns:64px minmax(0,1fr)}.occ .dt b{font-size:32px}table{font-size:14px}th,td{padding:8px 10px}}
+/* ---------- glass + sharp layer ---------- */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60vw 55vh at 88% 4%,light-dark(rgba(10,170,183,.16),rgba(10,170,183,.2)),transparent 70%),radial-gradient(55vw 60vh at 4% 55%,light-dark(rgba(63,43,132,.13),rgba(63,43,132,.42)),transparent 70%),radial-gradient(50vw 45vh at 70% 100%,light-dark(rgba(33,116,161,.12),rgba(33,116,161,.3)),transparent 70%)}
+.alt{background:light-dark(rgba(63,43,132,.035),rgba(255,255,255,.02));border-block:1px solid var(--gline)}
+.top{background:color-mix(in srgb,var(--hero2) 80%,transparent);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.12)}
+.brand{gap:12px}
+.brand i{width:26px;height:26px;border:0;background:linear-gradient(135deg,#0AAAB7 0 50%,#ffffff 50% 100%);transform:rotate(45deg) scale(.78);box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.brand span{display:grid;line-height:1.1}
+.brand b{font:700 19px var(--fd)}
+.brand small{font:500 12px var(--fs);color:var(--lime);opacity:.92}
+.nav a{color:#e7e4ff}
+.nav a:hover,.nav a.on{background:rgba(255,255,255,.1);box-shadow:inset 0 -2px 0 var(--sa)}
+.hero{position:relative;isolation:isolate;background:var(--hero);overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(50% 70% at 90% 0%,rgba(10,170,183,.45),transparent 70%),radial-gradient(45% 80% at 0% 100%,rgba(33,116,161,.5),transparent 70%),linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/100% 48px,linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/48px 100%}
+.hero h1{font-size:clamp(40px,6vw,64px);letter-spacing:0}
+.hero .sub{display:inline-flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:12px;padding:6px 12px;font-size:14px;font-weight:600;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.hero .sub i{width:7px;height:7px;background:var(--sa);transform:rotate(45deg);flex:none}
+.hero p{font-size:16px;color:#dcd8ff}
+.figs div{padding:10px 14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.figs span{color:#d6d2fb}
+.map{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.13);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.maphint{color:#d6d2fb}
+.card,.fbar,.ctl,.batch,.occ:not(.first),.panel,.check,.tbl,.bi:not(.idea),.lrow,.empty,.tl,.lb{background:var(--glass);border:1px solid var(--gline);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);box-shadow:inset 0 1px 0 var(--hi),0 14px 34px -24px rgba(10,6,40,.5)}
+.card{transition:border-color .15s,transform .15s}
+.card:hover{border-color:var(--act);transform:translateY(-2px)}
+@media (prefers-reduced-motion:reduce){.card,.card:hover{transition:none;transform:none}}
+.btn,.chip,input,select,textarea,.ab,.tg{background:var(--glass);border-color:var(--gline)}
+.btn:hover,.chip:hover,.ab:hover{border-color:var(--act)}
+input:focus,select:focus,textarea:focus{border-color:var(--focus);outline:none;box-shadow:0 0 0 1px var(--focus)}
+.btn.pri{background:var(--actbg);border-color:var(--actbg);color:var(--onpri)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tg.warn{border-color:var(--warn);color:var(--warn)}
+.mono{position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(19,13,56,.12)}
+.mono img.av{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fff}
+.mono::after{content:"";position:absolute;inset:auto 0 0 0;height:4px;background:currentColor;z-index:1}
+.spot{background:linear-gradient(120deg,#d4f5f2,#e4e0ff);border:1px solid rgba(43,29,112,.12)}
+.slot{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.slot.locked{background:rgba(46,230,214,.12)}
+.occ.first,.gen{background:var(--hero) radial-gradient(60% 90% at 100% 0%,rgba(10,170,183,.35),transparent 70%)}
+.show{background:#0a0820}
+footer{background:var(--hero2);border-top:1px solid rgba(255,255,255,.08)}
+footer p,footer{color:#d6d2fb}
+footer .credit{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12);font-size:14px}
+footer .credit b{color:#fff}
+dialog{background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);border:1px solid var(--gline)}
+dialog::backdrop{background:rgba(10,8,32,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.dh{background:var(--hero) radial-gradient(70% 120% at 100% 0%,rgba(10,170,183,.35),transparent 70%)}
+.dh .en,.dh .hd,.dh .meta{color:#d6d2fb}
+.toast{background:var(--ink);color:var(--bg)}
+
+/* ---------- Jeddah hub, topics, compare, palettes ---------- */
+.jgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.jl{display:grid;gap:6px}
+.jlk{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 10px;padding:8px 12px;border:1px solid var(--gline);background:var(--glass);text-decoration:none;color:var(--ink);min-height:50px}
+.jlk:hover{border-color:var(--act)}
+.jlk .i{grid-row:span 2;color:var(--act)}
+.jlk b{font-weight:600;font-size:15px;line-height:1.35}
+.jlk small{color:var(--mute);font-size:13px;line-height:1.35}
+.peer{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--gline)}
+.peer .mono{width:42px;height:42px;font-size:18px}
+.peer .nm{font-size:15px}
+.peer .pl{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.peer .pl a{font-size:13px;color:var(--act);text-decoration:none;white-space:nowrap}
+.peer .pl a:hover{text-decoration:underline}
+.peer.me .nm::after{content:"الأمانة";margin-inline-start:8px;padding:1px 7px;font-size:12px;background:var(--actbg);color:var(--onpri)}
+#peerb{margin-top:12px}
+.sw{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.sw button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;align-content:end;gap:1px;min-height:92px;padding:6px;font:600 12px/1.3 var(--fs);border:1px solid var(--gline)}
+.sw button span{font-weight:500;direction:ltr;text-align:right}
+.sw button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.grad{height:12px;margin-top:6px;background:linear-gradient(90deg,#3F2B84,#314C91,#2174A1,#0AAAB7)}
+.ctool{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;align-items:end;margin-top:14px}
+.ctool input[type=color]{width:52px;height:44px;padding:2px;cursor:pointer}
+.cprev{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--gline);min-height:64px}
+.cprev b{font:700 22px/1.1 var(--fd)}
+.cprev span{font-size:13px;font-weight:600}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.topic{align-content:start}
+.topic .th{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.topic h3{font-size:19px}
+.topic p{margin:0;font-size:15px;color:var(--mute)}
+.topic p b{color:var(--ink);font-weight:600}
+.tg.now{background:var(--actbg);color:var(--onpri);border-color:transparent;font-weight:600}
+button.tg{font:500 13px var(--fs);color:var(--ink);cursor:pointer}
+button.tg:hover{border-color:var(--act)}
+.tb{display:flex;flex-wrap:wrap;gap:6px}
+.tray{position:fixed;inset-inline:0;bottom:12px;z-index:50;display:flex;justify-content:center;padding:0 12px;pointer-events:none}
+.tray[hidden]{display:none}
+.trw{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;max-width:1100px;padding:10px 14px;background:color-mix(in srgb,var(--card) 84%,transparent);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--gline);box-shadow:0 18px 44px -20px rgba(10,6,40,.6)}
+.tlogos{display:flex;gap:6px;flex-wrap:wrap}
+.tlogos button{all:unset;cursor:pointer}
+.tlogos .mono{width:38px;height:38px;font-size:16px}
+.tlogos button:focus-visible{outline:3px solid var(--focus)}
+.tacts{display:flex;flex-wrap:wrap;gap:6px}
+body.has-tray{padding-bottom:110px}
+body.has-tray .toast{bottom:120px}
+.pal{display:flex;gap:4px;align-items:center}
+.pal small{font-size:12px;color:var(--mute);flex:none;margin-inline-end:2px}
+.pal button{all:unset;cursor:pointer;flex:1;height:24px;border:1px solid var(--gline)}
+.pal button:focus-visible{outline:3px solid var(--focus)}
+@media(max-width:1000px){.jgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.jgrid>:first-child{grid-column:1/-1}.jl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.jgrid{grid-template-columns:minmax(0,1fr)}.jl{grid-template-columns:minmax(0,1fr)}.trw{gap:8px}.tacts .btn{flex:1 1 auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+<symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c2 0 3-1.5 4-3.5M13 9.5c1-2 2-2.5 4-2.5h3M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-present" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></symbol>
+<symbol id="i-cmp" viewBox="0 0 24 24"><path d="M4 5h6v14H4zM14 9h6v10h-6z"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
+<symbol id="i-play2" viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></symbol>
+</svg>
+
+<header class="top">
+  <a class="brand" href="#top" aria-label="أطلس الإلهام، أمانة محافظة جدة"><i></i><span><b>أطلس الإلهام</b><small>أمانة محافظة جدة · آي فوكس</small></span></a>
+  <nav class="nav" id="nav">
+    <a href="#jeddah">مركز جدة</a><a href="#directory">الدليل</a><a href="#daily">جولة اليوم</a><a href="#topics">موضوعات</a><a href="#lists">قوائم X</a><a href="#calendar">المناسبات</a><a href="#ideas">مولّد الأفكار</a><a href="#board">لوحة الإلهام</a><a href="#specs">المقاسات</a>
+  </nav>
+</header>
+
+<section class="hero" id="top">
+  <div class="hh">
+    <div>
+      <h1>أطلس الإلهام</h1>
+      <div class="sub">أمانة محافظة جدة <i></i> إعداد شركة آي فوكس</div>
+      <p>مرجع بصري لفريق محتوى أمانة جدة: حسابات X الرسمية للبلديات والجهات الحكومية في السعودية والخليج والعالم، مرتبة وقابلة للفلترة، مع جولة يومية لأحدث المنشورات ولوحة تحفظ فيها ما يلهمك.</p>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+  <div class="map" id="map" aria-label="خريطة المناطق: اضغط على أي خط لعرض حساباته"><svg id="mapsvg"></svg></div>
+  <div class="maphint">اضغط على أي خط لعرض حساباته، أو على المحطة الوسطى لبدء جولة اليوم.</div>
+</section>
+
+<section class="band alt" id="jeddah">
+  <div class="wrap">
+    <div class="sh"><div><h2>مركز جدة</h2><p>ما يحتاجه فريق محتوى الأمانة كل صباح: رصد ما يُقال عن جدة، ومقارنة الأمانة بنظرائها، وألوان الهوية جاهزة للنسخ مع فاحص تباين.</p></div></div>
+    <div class="jgrid">
+      <div class="panel"><h3>رصد جدة اليوم</h3><div class="jl" id="jlisten"></div></div>
+      <div class="panel"><h3>جدة ونظراؤها</h3><p class="meta">أمانة جدة بجانب أكبر الأمانات والبلديات المشابهة. افتح فيديو الأسبوع لكل جهة أو قارنها معاً.</p><div id="peers"></div><div class="tb" id="peerb"></div></div>
+      <div class="panel"><h3>هوية أمانة جدة</h3><p class="meta">ألوان الشعار الرسمي. اضغط اللون لنسخه وتجربته في فاحص التباين.</p><div class="sw" id="sw"></div><div class="grad" aria-hidden="true"></div>
+        <div class="ctool"><label class="f">النص<input type="color" id="cfg" value="#ffffff"></label><label class="f">الخلفية<input type="color" id="cbg" value="#3f2b84"></label><div class="cprev" id="cprev"></div></div>
+        <p class="meta">الخط: خط ثمانية للإنتاج الإبداعي، و IBM Plex Sans Arabic للمنصات الرقمية للأمانة.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="directory">
+  <div class="wrap">
+    <div class="sh">
+      <div><h2>دليل الحسابات</h2><p>رتّب حسب قيمة الإلهام، وفلتر حسب المنطقة والدولة ونوع الجهة وأسلوب المحتوى. كل بطاقة تفتح الفيديوهات أو الصور أو الأقوى تفاعلاً مباشرة.</p></div>
+      <button class="btn" id="addAcct"><svg class="i"><use href="#i-plus"/></svg>أضف حساباً</button>
+    </div>
+    <div id="spot"></div>
+    <div class="fbar">
+      <div class="frow">
+        <div class="grow"><input type="search" id="q" placeholder="ابحث بالاسم أو المدينة أو @الحساب   ( / )" aria-label="بحث، اختصار المفتاح /"></div>
+        <select id="cc" aria-label="الدولة" style="width:auto"></select>
+        <select id="sort" aria-label="الترتيب" style="width:auto">
+          <option value="stars">الأعلى تقييماً للإلهام</option><option value="name">أبجدياً</option><option value="country">حسب الدولة</option>
+        </select>
+        <button class="chip" id="favOnly" aria-pressed="false"><svg class="i"><use href="#i-heart"/></svg>المفضلة <small id="favN">0</small></button>
+      </div>
+      <div class="frow"><span class="lbl">المنطقة</span><div class="chips" id="rchips"></div></div>
+      <div class="frow"><span class="lbl">الجهة</span><div class="chips" id="tchips"></div></div>
+      <div class="frow"><span class="lbl">المحتوى</span><div class="chips" id="gchips"></div></div>
+    </div>
+    <div class="rescount"><span id="resn"></span>
+      <span class="frow"><button class="btn sm" id="copyView"><svg class="i"><use href="#i-copy"/></svg>انسخ الحسابات المعروضة</button><button class="btn sm" id="dailyView"><svg class="i"><use href="#i-search"/></svg>جولة على المعروض</button><button class="btn sm" id="reset">مسح الفلاتر</button></span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="more" id="more"></div>
+  </div>
+</section>
+
+<section class="band alt" id="daily">
+  <div class="wrap">
+    <div class="sh"><div><h2>جولة اليوم</h2><p>أحدث منشورات كل الجهات مرتبة من الأفضل، مقسّمة إلى دفعات تفتح على X مباشرة. الحسابات الأعلى تقييماً في الدفعة الأولى، وكل دفعة تفتحها تُعلَّم كمراجَعة لليوم.</p></div></div>
+    <div class="presets" id="presets"></div>
+    <div class="daily">
+      <div class="ctl" id="ctl"></div>
+      <div>
+        <div class="prog"><b id="pn">0/0</b><div class="bar"><i id="pb" style="width:0"></i></div><span id="pl" class="meta"></span></div>
+        <div class="batches" id="batches"></div>
+        <p class="note">لا يسمح X بعرض المنشورات داخل المواقع الأخرى دون اشتراك مدفوع في واجهته البرمجية، لذلك تُجهّز كل دفعة بحثاً مركباً من عدة حسابات يستبعد الردود ويفتح النتائج مرتبة في X مباشرة. للمتابعة اليومية بالفيديو استخدم قسم «قوائمي في X» تحت هذا القسم.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="topics">
+  <div class="wrap">
+    <div class="sh"><div><h2>موضوعات بلدية</h2><p>كيف تناولت البلديات والجهات موضوعاً بعينه؟ كلمات بحث جاهزة بالعربي والإنجليزي، ووسوم مقترحة، وزاوية إبداعية لكل موضوع. ما يناسب هذا الشهر يظهر أولاً، وكل زر يحمّل الموضوع في جولة اليوم.</p></div></div>
+    <div class="tgrid" id="tgrid"></div>
+  </div>
+</section>
+
+<section class="band alt" id="lists">
+  <div class="wrap">
+    <div class="sh"><div><h2>قوائمي في X</h2><p>الطريقة المجانية لمتابعة الفيديوهات يومياً: أنشئ بحساب المشروع قائمة خاصة لكل مجموعة، ثم الصق رابطها هنا لتشاهد أحدث منشوراتها داخل الموقع أو تفتحها في X بضغطة.</p></div><span class="xstate"></span></div>
+    <div class="lists">
+      <div class="panel">
+        <h3>قوائمي</h3>
+        <form class="qadd" id="ladd"><input id="lname" placeholder="اسم القائمة، مثل: أمانات السعودية" aria-label="اسم القائمة" style="flex:1 1 170px"><input id="lurl" placeholder="https://x.com/i/lists/…" dir="ltr" aria-label="رابط القائمة"><button class="btn pri" type="submit"><svg class="i"><use href="#i-plus"/></svg>أضف</button></form>
+        <div id="lout" style="display:grid;gap:10px"></div>
+      </div>
+      <div class="panel">
+        <h3>ابنِ قوائمك خطوة بخطوة</h3>
+        <ol class="steps"><li>من حساب المشروع في X افتح «القوائم» ثم «قائمة جديدة»، واجعلها خاصة.</li><li>اختر المجموعة هنا، وافتح كل حساب من المعرّف بجانبه.</li><li>من زر ⋯ في صفحة الحساب اختر «إضافة/إزالة من القوائم» وعلّم قائمتك.</li><li>علّم الحساب هنا ليُحفظ تقدّمك، وفي النهاية الصق رابط القائمة في «قوائمي».</li></ol>
+        <div class="frow"><select id="lbg" aria-label="المجموعة" style="flex:1 1 200px;width:auto"></select><button class="btn sm" id="lbcopy" type="button"><svg class="i"><use href="#i-copy"/></svg>انسخ المعرّفات</button></div>
+        <div class="prog" style="margin:0"><b id="lbn">0/0</b><div class="bar"><i id="lbb" style="width:0"></i></div><span class="meta">حسابات أضفتها</span></div>
+        <div class="lb" id="lb"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="calendar">
+  <div class="wrap">
+    <div class="sh"><div><h2>تقويم المناسبات</h2><p>استعد مبكراً لكل مناسبة: عدّ تنازلي، أفكار جاهزة، وزر يفتح أكثر ما انتشر من محتوى في نفس المناسبة العام الماضي.</p></div><span class="meta">التواريخ الهجرية تقريبية حسب التقويم الفلكي</span></div>
+    <div class="cal" id="cal"></div>
+  </div>
+</section>
+
+<section class="band alt" id="ideas">
+  <div class="wrap">
+    <div class="sh"><div><h2>مولّد الأفكار</h2><p>لحظة جمود؟ اخلط صيغة وموضوعاً وأسلوباً وافتتاحية. ثبّت ما أعجبك وبدّل الباقي، ثم احفظ الفكرة في لوحتك أو افتح أمثلة مشابهة على X.</p></div></div>
+    <div class="gen" id="gen">
+      <div class="slots" id="slots"></div>
+      <p class="brief" id="brief"></p>
+      <div class="gbt">
+        <button class="btn pri" id="spin"><svg class="i"><use href="#i-shuffle"/></svg>فكرة جديدة</button>
+        <button class="btn" id="saveIdea"><svg class="i"><use href="#i-plus"/></svg>احفظ في اللوحة</button>
+        <button class="btn" id="copyIdea"><svg class="i"><use href="#i-copy"/></svg>نسخ</button>
+        <a class="btn" id="exIdea" target="_blank" rel="noopener"><svg class="i"><use href="#i-search"/></svg>أمثلة من X</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="board">
+  <div class="wrap">
+    <div class="sh">
+      <div><h2>لوحة الإلهام</h2><p>ملف «السواب» الخاص بك: ارفع لقطات شاشة ومقاطع أعجبتك، أو احفظ رابط منشور مع ملاحظة، ثم اعرضها في وضع العرض أمام فريقك. تُحفظ في هذا المتصفح فقط.</p></div>
+      <div class="btool">
+        <button class="btn" id="addLink"><svg class="i"><use href="#i-link"/></svg>رابط مع ملاحظة</button>
+        <button class="btn pri" id="present"><svg class="i"><use href="#i-present"/></svg>وضع العرض</button>
+      </div>
+    </div>
+    <form class="qadd" id="qadd"><input id="qurl" placeholder="الصق رابط منشور من X ليظهر هنا بالفيديو" dir="ltr" aria-label="رابط منشور من X"><button class="btn pri" type="submit"><svg class="i"><use href="#i-plus"/></svg>أضف للوحة</button><span class="xstate"></span></form>
+    <label class="drop" id="drop">
+      <svg class="i" style="width:28px;height:28px"><use href="#i-img"/></svg>
+      <span>اسحب الصور والفيديوهات أو روابط المنشورات هنا، أو <u>اخترها من جهازك</u></span>
+      <input type="file" id="file" accept="image/*,video/*" multiple hidden>
+    </label>
+    <div class="frow"><div class="grow"><input type="search" id="bq" placeholder="ابحث في اللوحة" aria-label="ابحث في اللوحة"></div></div>
+    <div class="chips" id="bchips" style="margin-top:10px"></div>
+    <div class="mason" id="mason"></div>
+  </div>
+</section>
+
+<section class="band alt" id="specs">
+  <div class="wrap">
+    <div class="sh"><div><h2>مقاسات X وقائمة الجودة</h2><p>مرجع سريع قبل التصدير، وقائمة تحقق تمر عليها قبل كل نشر.</p></div></div>
+    <div class="specs">
+      <div class="tbl"><table>
+        <thead><tr><th>العنصر</th><th>المقاس أو الحد</th><th>ملاحظة للمصمم</th></tr></thead>
+        <tbody>
+          <tr><td>صورة أفقية</td><td class="n">1600 × 900 (16:9)</td><td>الأكثر أماناً لتظهر كاملة في الخط الزمني</td></tr>
+          <tr><td>صورة مربعة</td><td class="n">1080 × 1080 (1:1)</td><td>مناسبة للإنفوجرافيك والبطاقات</td></tr>
+          <tr><td>صورة عمودية</td><td class="n">1080 × 1350 (4:5)</td><td>قد تُقص في بعض العروض، أبقِ المهم في المنتصف</td></tr>
+          <tr><td>عدة صور</td><td style="white-space:nowrap;font-weight:600">حتى 4 صور</td><td>كل صورة تُقص في المعاينة، فلا تضع نصاً على الأطراف</td></tr>
+          <tr><td>فيديو</td><td class="n">MP4 · H.264 · AAC</td><td>16:9 أو 1:1 أو 9:16، حتى 512MB</td></tr>
+          <tr><td>مدة الفيديو</td><td class="n">2:20</td><td>للحسابات غير المشتركة، والمشتركون أطول</td></tr>
+          <tr><td>صورة GIF</td><td class="n">15MB</td><td>على الويب، وأقل على الجوال</td></tr>
+          <tr><td>صورة الغلاف</td><td class="n">1500 × 500</td><td>تُغطى زاويتها بصورة الحساب</td></tr>
+          <tr><td>صورة الحساب</td><td class="n">400 × 400</td><td>تُعرض دائرية</td></tr>
+          <tr><td>النص البديل</td><td class="n">1000</td><td>حرف لكل صورة، اكتب ما في الصورة لا عنوانها</td></tr>
+          <tr><td>نص المنشور</td><td class="n">280</td><td>حرفاً للحسابات غير المشتركة</td></tr>
+        </tbody></table></div>
+      <div class="check" id="check"><h3>قبل النشر <button class="btn sm" id="ckReset">إعادة</button></h3></div>
+    </div>
+  </div>
+</section>
+
+<div class="tray" id="tray" hidden><div class="trw" role="region" aria-label="قائمة المقارنة">
+  <b>المقارنة</b><div class="tlogos" id="tlogos"></div>
+  <div class="tacts"><a class="btn sm pri" id="tTop" target="_blank" rel="noopener">أقوى فيديوهاتهم هذا الأسبوع</a><a class="btn sm" id="tLive" target="_blank" rel="noopener">الأحدث معاً</a><button class="btn sm" id="tDaily">في جولة اليوم</button><button class="btn sm" id="tCopy">انسخ المعرّفات</button><button class="btn sm" id="tClear">مسح</button></div>
+</div></div>
+<footer>
+  <div class="wrap">
+    <div>
+      <h3>عن البيانات</h3>
+      <p id="about"></p>
+      <p>قيمة الإلهام (من 1 إلى 5) تقدير تحريري لجودة التصميم والفيديو والحملات، وليست مقياساً رسمياً. المفضلة والملاحظات واللوحة تُحفظ في متصفحك فقط.</p>
+      <p class="credit"><b>أطلس الإلهام</b> · إعداد شركة آي فوكس لفريق محتوى أمانة محافظة جدة. أداة عمل داخلية، وليست موقعاً رسمياً للأمانة. الشعارات المعروضة ملك أصحاب الحسابات.</p>
+    </div>
+    <div style="display:grid;gap:8px;align-content:start">
+      <button class="btn" id="copyCsv"><svg class="i"><use href="#i-copy"/></svg>انسخ الدليل كاملاً (CSV)</button>
+      <button class="btn" id="addAcct2"><svg class="i"><use href="#i-plus"/></svg>أضف حساباً للدليل</button>
+    </div>
+  </div>
+</footer>
+
+<dialog id="dA"></dialog>
+<dialog id="dAdd"></dialog>
+<dialog id="dItem"></dialog>
+<div class="show" id="show" role="dialog" aria-label="وضع العرض"><div class="stage" id="stage"></div><div class="sbar" id="sbar"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const RAW=[["Momah_SA","وزارة البلديات والإسكان","Ministry of Municipalities and Housing","SA","المملكة","municipality","national","campaigns,infographic,awareness",4,"h",""],["balady_gov","منصة بلدي","Balady Platform","SA","المملكة","municipality","national","awareness,infographic",3,"h",""],["Sakani","برنامج سكني","Sakani Housing Program","SA","المملكة","authority","national","campaigns,infographic,video",3,"m",""],["Amanatalriyadh","أمانة منطقة الرياض","Riyadh Region Municipality","SA","الرياض","municipality","regional","campaigns,urban,video,events",5,"h",""],["holymakkah","أمانة العاصمة المقدسة","Holy Capital Municipality (Makkah)","SA","مكة المكرمة","municipality","regional","campaigns,urban,awareness,photography",4,"h",""],["JeddahAmanah","أمانة محافظة جدة","Jeddah Municipality","SA","جدة","municipality","regional","campaigns,urban,infographic,awareness",4,"h",""],["AmanaAlmadinah","أمانة منطقة المدينة المنورة","Madinah Region Municipality","SA","المدينة المنورة","municipality","regional","campaigns,urban,motion,awareness",4,"h",""],["EasternEamana","أمانة المنطقة الشرقية","Eastern Province Municipality","SA","المنطقة الشرقية","municipality","regional","campaigns,urban,infographic",4,"h",""],["Alahsamun","أمانة الأحساء","Al-Ahsa Municipality","SA","الأحساء","municipality","regional","urban,photography,events",3,"h",""],["Qassimmun","أمانة منطقة القصيم","Qassim Region Municipality","SA","القصيم","municipality","regional","urban,events,photography",3,"h",""],["asirmunicipal","أمانة منطقة عسير","Asir Region Municipality","SA","أبها","municipality","regional","urban,photography,campaigns",3,"h",""],["tabukmun","أمانة منطقة تبوك","Tabuk Region Municipality","SA","تبوك","municipality","regional","urban,campaigns,photography",3,"h",""],["Amanat_Hail","أمانة منطقة حائل","Hail Region Municipality","SA","حائل","municipality","regional","urban,campaigns,photography",4,"h",""],["NBM_GOV","أمانة منطقة الحدود الشمالية","Northern Borders Region Municipality","SA","عرعر","municipality","regional","urban,events",3,"h",""],["jazan1sa","أمانة منطقة جازان","Jazan Region Municipality","SA","جازان","municipality","regional","urban,events,photography",3,"m",""],["NajranMunicipal","أمانة منطقة نجران","Najran Region Municipality","SA","نجران","municipality","regional","urban,infographic,awareness",3,"h",""],["amantalbaha","أمانة منطقة الباحة","Al-Baha Region Municipality","SA","الباحة","municipality","regional","photography,video,urban",4,"h",""],["amanataljouf","أمانة منطقة الجوف","Al-Jouf Region Municipality","SA","الجوف","municipality","regional","urban,campaigns,awareness",3,"h",""],["tc_gov","أمانة محافظة الطائف","Taif Municipality","SA","الطائف","municipality","regional","urban,awareness",3,"m",""],["HafrbatinAmana","أمانة محافظة حفر الباطن","Hafr Al-Batin Municipality","SA","حفر الباطن","municipality","regional","urban,awareness,campaigns",3,"h",""],["Khobar_mun","بلدية محافظة الخبر","Khobar Municipality","SA","الخبر","municipality","city","urban,photography,video",4,"h",""],["dhahran_mun","بلدية مدينة الظهران","Dhahran City Municipality","SA","الظهران","municipality","city","urban,photography,campaigns",4,"h",""],["qatif_mun","بلدية محافظة القطيف","Qatif Governorate Municipality","SA","القطيف","municipality","city","urban,photography,events",3,"h",""],["jubail_mun","بلدية محافظة الجبيل","Jubail Municipality","SA","الجبيل","municipality","city","awareness,urban,illustration",4,"h",""],["Alkhafji_mun","بلدية محافظة الخفجي","Khafji Municipality","SA","الخفجي","municipality","city","urban",2,"m",""],["bqaiq_mun","بلدية محافظة بقيق","Buqayq Municipality","SA","بقيق","municipality","city","urban",2,"m",""],["mun_yanbu","بلدية محافظة ينبع","Yanbu Municipality","SA","ينبع","municipality","city","urban,photography,events",3,"h",""],["onaizah_muni","بلدية عنيزة","Unaizah Municipality","SA","عنيزة","municipality","city","urban,photography",3,"h",""],["KHM_SA","بلدية خميس مشيط","Khamis Mushait Municipality","SA","خميس مشيط","municipality","city","urban,awareness",3,"h",""],["baladyatalula","بلدية محافظة العلا","AlUla Governorate Municipality","SA","العلا","municipality","city","urban",2,"m","قليل النشاط منذ 2023"],["RCRCSA","الهيئة الملكية لمدينة الرياض","Royal Commission for Riyadh City","SA","الرياض","authority","regional","urban,3d,video,campaigns",5,"h",""],["RCU_SA","الهيئة الملكية لمحافظة العلا","Royal Commission for AlUla","SA","العلا","authority","regional","video,photography,campaigns,events",5,"h",""],["rcjy1","الهيئة الملكية للجبيل وينبع","Royal Commission for Jubail and Yanbu","SA","الجبيل وينبع","authority","regional","infographic,awareness",3,"h",""],["RCMC_KSA","الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة","Royal Commission for Makkah City and Holy Sites","SA","مكة المكرمة","authority","regional","video,infographic,3d,campaigns",4,"h",""],["DiriyahCo","شركة الدرعية","Diriyah Company (DGDA)","SA","الدرعية","giga-project","city","video,3d,photography,campaigns",5,"h",""],["qiddiya","شركة القدية للاستثمار (العربي)","Qiddiya Investment Company (AR)","SA","القدية","giga-project","regional","video,3d,campaigns",4,"m",""],["NEOM","نيوم","NEOM","SA","تبوك","giga-project","regional","video,3d,photography,campaigns",5,"h",""],["RedSeaGlobal","البحر الأحمر الدولية","Red Sea Global","SA","البحر الأحمر","giga-project","regional","video,photography,campaigns,3d",5,"h",""],["Roshnksa","مجموعة روشن","ROSHN Group","SA","الرياض","giga-project","national","video,3d,campaigns,photography",5,"m",""],["KingSalmanPark","حديقة الملك سلمان","King Salman Park Foundation","SA","الرياض","giga-project","city","3d,video,urban,campaigns",5,"h",""],["SportsBlvdSA","المسار الرياضي","Sports Boulevard Foundation","SA","الرياض","giga-project","city","urban,video,events,campaigns",4,"h",""],["GreenRiyadh_SA","الرياض الخضراء","Green Riyadh","SA","الرياض","environment","city","infographic,awareness,urban,video",4,"h",""],["JCD_SA","شركة وسط جدة للتطوير","Jeddah Central Development Company","SA","جدة","giga-project","city","3d,video,campaigns",4,"h",""],["JeddahCentral","وسط جدة","Jeddah Central","SA","جدة","giga-project","city","3d,video,photography",4,"h",""],["MadinaAuthority","هيئة تطوير منطقة المدينة المنورة","Madinah Region Development Authority","SA","المدينة المنورة","authority","regional","infographic,campaigns,urban",3,"h",""],["asda_aseer","هيئة تطوير منطقة عسير","Asir Development Authority","SA","أبها","authority","regional","campaigns,events,infographic",4,"h",""],["SDA_Sharqia","هيئة تطوير المنطقة الشرقية","Eastern Province Development Authority","SA","الدمام","authority","regional","infographic,events,urban",3,"h",""],["MakkahAuthority","هيئة تطوير منطقة مكة المكرمة","Makkah Region Development Authority","SA","مكة المكرمة","authority","regional","infographic,urban",3,"h",""],["MOISaudiArabia","وزارة الداخلية","Ministry of Interior","SA","الرياض","security","national","campaigns,awareness,video",4,"h",""],["absher","أبشر","Absher","SA","الرياض","other","national","awareness,motion,infographic",4,"m",""],["SaudiMOH","وزارة الصحة","Ministry of Health","SA","الرياض","health","national","awareness,infographic,video",3,"h",""],["SehhatyApp","تطبيق صحتي","Sehhaty","SA","الرياض","health","national","awareness,motion",3,"m",""],["moe_gov_sa","وزارة التعليم","Ministry of Education","SA","الرياض","education","national","campaigns,infographic",3,"h",""],["MOCSaudi","وزارة الثقافة","Ministry of Culture","SA","الرياض","culture","national","campaigns,video,photography,events",5,"h",""],["media_ksa","وزارة الإعلام","Ministry of Media","SA","الرياض","media","national","campaigns,video",3,"h",""],["mosgovsa","وزارة الرياضة","Ministry of Sports","SA","الرياض","sports","national","events,video",3,"h",""],["MoEnergy_Saudi","وزارة الطاقة","Ministry of Energy","SA","الرياض","economy","national","infographic,motion",3,"h",""],["mofksa","وزارة المالية","Ministry of Finance","SA","الرياض","economy","national","infographic,motion",3,"h",""],["MCgovSA","وزارة التجارة","Ministry of Commerce","SA","الرياض","economy","national","awareness,infographic",3,"h",""],["HRSD_SA","وزارة الموارد البشرية والتنمية الاجتماعية","Ministry of Human Resources and Social Development","SA","الرياض","ministry","national","awareness,infographic,campaigns",3,"h",""],["HajMinistry","وزارة الحج والعمرة","Ministry of Hajj and Umrah","SA","الرياض","ministry","national","campaigns,video,motion",4,"h",""],["MyNusuk","نسك","Nusuk","SA","الرياض","other","national","campaigns,video,motion",4,"m",""],["MojKsa","وزارة العدل","Ministry of Justice","SA","الرياض","ministry","national","infographic,awareness",3,"h",""],["MEWA_KSA","وزارة البيئة والمياه والزراعة","Ministry of Environment, Water and Agriculture","SA","الرياض","environment","national","awareness,infographic,photography",3,"h",""],["McitGovSa","وزارة الاتصالات وتقنية المعلومات","Ministry of Communications and Information Technology","SA","الرياض","ministry","national","motion,infographic",3,"h",""],["mimgov","وزارة الصناعة والثروة المعدنية","Ministry of Industry and Mineral Resources","SA","الرياض","economy","national","infographic,motion",3,"h",""],["ksamofa","وزارة الخارجية","Ministry of Foreign Affairs","SA","الرياض","ministry","national","infographic,video",2,"h",""],["saudimcs","وزارة الخدمة المدنية","Ministry of Civil Service","SA","الرياض","ministry","national","infographic",2,"h",""],["modgovksa","وزارة الدفاع","Ministry of Defense","SA","الرياض","security","national","video,photography",3,"h",""],["sanggovsa","الحرس الوطني","Saudi Arabian National Guard","SA","الرياض","security","national","video,photography,events",3,"h",""],["SaudiTourism","هيئة السياحة السعودية","Saudi Tourism Authority","SA","الرياض","tourism","national","campaigns,video,photography,motion",5,"h",""],["VisitSaudi","زيارة السعودية","Visit Saudi","SA","الرياض","tourism","national","campaigns,video,photography,reels",5,"h",""],["sdaia_sa","الهيئة السعودية للبيانات والذكاء الاصطناعي","Saudi Data and AI Authority (SDAIA)","SA","الرياض","authority","national","motion,3d,infographic",4,"h",""],["DgaGovSa","هيئة الحكومة الرقمية","Digital Government Authority","SA","الرياض","authority","national","motion,infographic",4,"h",""],["spagov","وكالة الأنباء السعودية","Saudi Press Agency","SA","الرياض","media","national","photography,infographic,video",3,"h",""],["zatca_sa","هيئة الزكاة والضريبة والجمارك","Zakat, Tax and Customs Authority","SA","الرياض","authority","national","infographic,awareness,motion",3,"h",""],["SPL_KSA_online","البريد السعودي سبل","Saudi Post (SPL)","SA","الرياض","authority","national","campaigns,motion",3,"m",""],["eMoroor","المرور السعودي","General Directorate of Traffic","SA","الرياض","security","national","awareness,infographic,humor",3,"m",""],["mediasrca","هيئة الهلال الأحمر السعودي","Saudi Red Crescent Authority","SA","الرياض","health","national","awareness,infographic",3,"h",""],["Saudi_FDA","الهيئة العامة للغذاء والدواء","Saudi Food and Drug Authority","SA","الرياض","health","national","awareness,infographic",3,"h",""],["Stats_Saudi","الهيئة العامة للإحصاء","General Authority for Statistics","SA","الرياض","authority","national","infographic,motion",4,"h",""],["NCMKSA","المركز الوطني للأرصاد","National Center for Meteorology","SA","الرياض","environment","national","infographic,photography",3,"h",""],["ncvcksa","المركز الوطني لتنمية الغطاء النباتي ومكافحة التصحر","National Center for Vegetation Cover Development and Combating Desertification","SA","الرياض","environment","national","awareness,photography",3,"h",""],["saudispace","الهيئة السعودية للفضاء","Saudi Space Agency","SA","الرياض","authority","national","3d,motion,video",4,"h",""],["saudiexim","بنك التصدير والاستيراد السعودي","Saudi Exim Bank","SA","الرياض","economy","national","infographic,motion",3,"h",""],["MonshaatSA","الهيئة العامة للمنشآت الصغيرة والمتوسطة (منشآت)","Monshaat","SA","الرياض","economy","national","campaigns,infographic,events",3,"h",""],["sdb_sa","بنك التنمية الاجتماعية","Social Development Bank","SA","الرياض","economy","national","infographic,campaigns",3,"h",""],["REGA_KSA","الهيئة العامة للعقار","Real Estate General Authority","SA","الرياض","authority","national","infographic,motion",3,"h",""],["nwc_media","شركة المياه الوطنية","National Water Company","SA","الرياض","other","national","awareness,infographic",3,"h",""],["SARSaudiRailway","الخطوط الحديدية السعودية (سار)","Saudi Arabia Railways (SAR)","SA","الرياض","transport","national","campaigns,video,photography",4,"h",""],["saudi_tga","الهيئة العامة للنقل","Transport General Authority","SA","الرياض","transport","national","infographic,motion",3,"h",""],["ksagaca","الهيئة العامة للطيران المدني","General Authority of Civil Aviation","SA","الرياض","transport","national","infographic,awareness",3,"h",""],["RiyadhAir","طيران الرياض","Riyadh Air","SA","الرياض","transport","national","campaigns,video,3d,motion",5,"h",""],["Saudi_Airlines","الخطوط السعودية","Saudia","SA","جدة","transport","national","campaigns,video,photography",4,"h",""],["SPL","دوري روشن السعودي","Saudi Pro League","SA","الرياض","sports","national","motion,video,photography,reels",5,"h",""],["saudiFF","الاتحاد السعودي لكرة القدم","Saudi Arabian Football Federation","SA","الرياض","sports","national","video,photography",3,"h",""],["EWC_AR","كأس العالم للرياضات الإلكترونية (العربية)","Esports World Cup (Arabic)","SA","الرياض","sports","national","motion,3d,video,events",5,"h",""],["SAFCSP","الاتحاد السعودي للأمن السيبراني والبرمجة والدرون","Saudi Federation for Cybersecurity, Programming and Drones","SA","الرياض","sports","national","video,events",3,"h",""],["KAUST_News","جامعة الملك عبدالله للعلوم والتقنية","KAUST","SA","جدة","education","national","photography,video,infographic",3,"h",""],["KSGAFAL","مجمع الملك سلمان العالمي للغة العربية","King Salman Global Academy for Arabic Language","SA","الرياض","culture","national","motion,illustration,campaigns",4,"h",""],["Ithra","مركز إثراء","Ithra (King Abdulaziz Center for World Culture)","SA","الظهران","culture","national","campaigns,video,photography,events",5,"h",""],["MiskKSA","مؤسسة مسك","Misk Foundation","SA","الرياض","other","national","campaigns,video,events",4,"h",""],["MOC_Music","هيئة الموسيقى","Music Commission","SA","الرياض","culture","national","video,motion,events",4,"h",""],["LPTC_MOC","هيئة الأدب والنشر والترجمة","Literature, Publishing and Translation Commission","SA","الرياض","culture","national","illustration,campaigns,events",4,"h",""],["Fashionmoc","هيئة الأزياء","Fashion Commission","SA","الرياض","culture","national","photography,video,campaigns",4,"h",""],["FilmMOC","هيئة الأفلام","Film Commission","SA","الرياض","culture","national","video,photography,campaigns",4,"h",""],["MOCVisualArts","هيئة الفنون البصرية","Visual Arts Commission","SA","الرياض","culture","national","photography,illustration,events",4,"h",""],["MOCMuseums","هيئة المتاحف","Museums Commission","SA","الرياض","culture","national","photography,video,illustration",4,"h",""],["MOCPerformArt","هيئة المسرح والفنون الأدائية","Theater and Performing Arts Commission","SA","الرياض","culture","national","video,events,photography",4,"h",""],["MOCCulinary","هيئة فنون الطهي","Culinary Arts Commission","SA","الرياض","culture","national","photography,video,reels",4,"h",""],["ArchMOC","هيئة فنون العمارة والتصميم","Architecture and Design Commission","SA","الرياض","culture","national","3d,urban,illustration,photography",5,"h",""],["MOCHeritage","هيئة التراث","Heritage Commission","SA","الرياض","culture","national","photography,video,illustration",4,"h",""],["MOCLibraries","هيئة المكتبات","Libraries Commission","SA","الرياض","culture","national","illustration,campaigns",3,"h",""],["KFNLGOV","مكتبة الملك فهد الوطنية","King Fahd National Library","SA","الرياض","culture","national","illustration",3,"h",""],["KAPLibrary","مكتبة الملك عبدالعزيز العامة","King Abdulaziz Public Library","SA","الرياض","culture","national","photography",3,"h",""],["KSRelief","مركز الملك سلمان للإغاثة والأعمال الإنسانية","KSrelief","SA","الرياض","authority","national","video,photography,campaigns",4,"h",""],["SAFoundingDay","يوم التأسيس","Saudi Founding Day","SA","الرياض","other","national","illustration,campaigns,motion",5,"m",""],["SaudiFlagDay","يوم العلم","Saudi Flag Day","SA","الرياض","other","national","campaigns",3,"m",""],["NEC_Saudi","المركز الوطني للفعاليات","National Events Center","SA","الرياض","authority","national","events,video",3,"h",""],["ncecksa","المركز الوطني للتنافسية","National Competitiveness Center","SA","الرياض","economy","national","infographic",2,"m",""],["RDIA","هيئة تطوير البحث والتطوير والابتكار","Research, Development and Innovation Authority","SA","الرياض","authority","national","motion,infographic",3,"h",""],["NCA_KSA","الهيئة الوطنية للأمن السيبراني","National Cybersecurity Authority","SA","الرياض","authority","national","motion,infographic,awareness",4,"h",""],["CITC_SA","هيئة الاتصالات والفضاء والتقنية","Communications, Space and Technology Commission","SA","الرياض","authority","national","infographic,motion",3,"h",""],["sasogov","الهيئة السعودية للمواصفات والمقاييس والجودة","SASO","SA","الرياض","authority","national","infographic,awareness",3,"h",""],["saudicma","هيئة السوق المالية","Capital Market Authority","SA","الرياض","economy","national","infographic",3,"h",""],["samacares","البنك المركزي السعودي","Saudi Central Bank (SAMA)","SA","الرياض","economy","national","infographic,awareness",3,"h",""],["pifsaudi","صندوق الاستثمارات العامة (العربية)","Public Investment Fund (Arabic)","SA","الرياض","economy","national","video,motion",4,"h",""],["nazaha_gov_sa","هيئة الرقابة ومكافحة الفساد (نزاهة)","Oversight and Anti-Corruption Authority (Nazaha)","SA","الرياض","authority","national","awareness,infographic",3,"h",""],["gab_gov_sa","الديوان العام للمحاسبة","General Court of Audit","SA","الرياض","authority","national","infographic",2,"h",""],["Mokafha_SA","المديرية العامة لمكافحة المخدرات","General Directorate of Narcotics Control","SA","الرياض","security","national","awareness,campaigns",3,"h",""],["pss_en","رئاسة أمن الدولة","Presidency of State Security","SA","الرياض","security","national","awareness,video",3,"h",""],["SchsOrg","الهيئة السعودية للتخصصات الصحية","Saudi Commission for Health Specialties","SA","الرياض","health","national","infographic",2,"h",""],["NELC_SA","المركز الوطني للتعليم الإلكتروني","National E-Learning Center","SA","الرياض","education","national","infographic",2,"h",""],["TuwaiqAcademy","أكاديمية طويق","Tuwaiq Academy","SA","الرياض","education","national","campaigns,motion",3,"h",""],["awqaf_ksa","الهيئة العامة للأوقاف","General Authority for Awqaf","SA","الرياض","authority","national","infographic,campaigns",3,"m",""],["AwqafCare","الهيئة العامة للأوقاف (خدمة العملاء)","General Authority for Awqaf (Care)","SA","الرياض","authority","national","infographic",2,"m",""],["aliftasa","اللجنة الدائمة للبحوث العلمية والإفتاء","Permanent Committee for Scholarly Research and Ifta","SA","الرياض","other","national","infographic",2,"h",""],["modon_care","الهيئة السعودية للمدن الصناعية ومناطق التقنية (مدن)","MODON","SA","الرياض","authority","national","infographic,urban",3,"h",""],["Expo2030Riyadh","إكسبو 2030 الرياض","Expo 2030 Riyadh","SA","الرياض","other","national","campaigns,3d,motion,video",5,"h",""],["RyBookFair","معرض الرياض الدولي للكتاب","Riyadh International Book Fair","SA","الرياض","culture","national","illustration,events",3,"h",""],["citizenaccount","برنامج حساب المواطن","Citizen Account Program","SA","الرياض","authority","national","infographic,motion,awareness",3,"h",""],["Ehsansa","منصة إحسان","Ehsan Platform","SA","الرياض","other","national","campaigns,motion",4,"h",""],["TawakkalnaApp","تطبيق توكلنا","Tawakkalna","SA","الرياض","other","national","motion,awareness",3,"h",""],["HUMAIN","هيوماين","HUMAIN","SA","الرياض","authority","national","motion,3d",4,"h",""],["Raedprogram","برنامج رائد","Raed Program","SA","الرياض","authority","national","infographic",2,"m",""],["saudiignite","برنامج إشعال","Saudi Ignite","SA","الرياض","economy","national","campaigns",2,"m",""],["kscdr","مركز الأمير سلمان لأبحاث الإعاقة","Prince Salman Center for Disability Research","SA","الرياض","authority","national","awareness",2,"m",""],["KSIA","مطار الملك سلمان الدولي","King Salman International Airport","SA","الرياض","transport","national","3d,urban,video",4,"h",""],["MWLOrg","رابطة العالم الإسلامي","Muslim World League","SA","مكة المكرمة","other","national","video,infographic",3,"h",""],["saudi_Cycling","الاتحاد السعودي للدراجات","Saudi Cycling Federation","SA","الرياض","sports","national","video,photography",3,"m",""],["DMunicipality","بلدية دبي","Dubai Municipality","AE","دبي","municipality","regional","campaigns,awareness,infographic,video",4,"h",""],["AbuDhabiDMT","دائرة البلديات والنقل - أبوظبي","Abu Dhabi Department of Municipalities and Transport","AE","أبوظبي","municipality","regional","campaigns,urban,video",4,"h",""],["RTA_Dubai","هيئة الطرق والمواصلات في دبي","Roads and Transport Authority Dubai","AE","دبي","transport","regional","motion,video,campaigns,awareness",5,"h",""],["DXBMediaOffice","المكتب الإعلامي لحكومة دبي","Dubai Media Office","AE","دبي","media","regional","photography,video,campaigns",4,"h",""],["admediaoffice","المكتب الإعلامي لحكومة أبوظبي","Abu Dhabi Media Office","AE","أبوظبي","media","regional","photography,video,infographic",4,"h",""],["UAEmediaoffice","مكتب الإمارات للإعلام","UAE Media Office","AE","أبوظبي","media","national","video,campaigns,infographic",4,"h",""],["tdrauae","هيئة تنظيم الاتصالات والحكومة الرقمية","Telecommunications and Digital Government Regulatory Authority (TDRA)","AE","أبوظبي","authority","national","infographic,awareness,campaigns",3,"h",""],["uaedgov","البوابة الرسمية لحكومة الإمارات","UAE Government Portal (u.ae)","AE","أبوظبي","authority","national","infographic,awareness,motion",3,"h",""],["Abudhabi_tamm","تم - الخدمات الحكومية الرقمية أبوظبي","Abu Dhabi Government Services (TAMM)","AE","أبوظبي","authority","regional","motion,campaigns,video",4,"h",""],["DigitalDubai","دبي الرقمية","Digital Dubai","AE","دبي","authority","regional","motion,3d,campaigns",4,"h",""],["Digitalajman","دائرة عجمان الرقمية","Department of Digital Ajman","AE","عجمان","authority","regional","infographic,awareness",3,"h",""],["sharjahegov","دائرة الشارقة الرقمية","Sharjah Digital Department","AE","الشارقة","authority","regional","infographic,awareness",3,"h",""],["rakegov","حكومة رأس الخيمة الإلكترونية","RAK eGovernment","AE","رأس الخيمة","authority","regional","infographic,awareness",3,"h",""],["visitabudhabi","زوروا أبوظبي","Visit Abu Dhabi","AE","أبوظبي","tourism","regional","photography,video,campaigns",5,"h",""],["dctabudhabi","دائرة الثقافة والسياحة - أبوظبي","Department of Culture and Tourism - Abu Dhabi","AE","أبوظبي","tourism","regional","campaigns,events,video",4,"h",""],["DubaiCulture","هيئة الثقافة والفنون في دبي","Dubai Culture & Arts Authority","AE","دبي","culture","regional","events,photography,campaigns",4,"h",""],["MOTF","متحف المستقبل","Museum of the Future","AE","دبي","culture","regional","3d,motion,video,photography",5,"h",""],["expocitydubai","مدينة إكسبو دبي","Expo City Dubai","AE","دبي","other","regional","events,photography,video,3d",4,"h",""],["moeiuae","وزارة الطاقة والبنية التحتية","Ministry of Energy and Infrastructure","AE","دبي","ministry","national","infographic,awareness,campaigns",3,"h",""],["uaemcy","وزارة الثقافة والشباب","Ministry of Culture and Youth","AE","دبي","ministry","national","campaigns,events,illustration",3,"h",""],["Adek_tweet","دائرة التعليم والمعرفة - أبوظبي","Abu Dhabi Department of Education and Knowledge (ADEK)","AE","أبوظبي","education","regional","infographic,awareness,campaigns",3,"h",""],["DubaiPoliceHQ","شرطة دبي","Dubai Police","AE","دبي","security","regional","video,campaigns,awareness,motion",5,"m",""],["ADPoliceHQ","شرطة أبوظبي","Abu Dhabi Police","AE","أبوظبي","security","regional","video,awareness,campaigns,motion",4,"m",""],["albaladiya","وزارة البلدية","Ministry of Municipality (Qatar)","QA","الدوحة","municipality","national","campaigns,awareness,infographic,urban",4,"m",""],["AshghalQatar","هيئة الأشغال العامة (أشغال)","Public Works Authority (Ashghal)","QA","الدوحة","authority","national","urban,infographic,video,awareness",4,"h",""],["visitqatar","زوروا قطر","Visit Qatar","QA","الدوحة","tourism","national","photography,video,campaigns",5,"h",""],["GCOQatar","مكتب الاتصال الحكومي","Government Communications Office (Qatar)","QA","الدوحة","media","national","infographic,video,campaigns",3,"m",""],["QNAEnglish","وكالة الأنباء القطرية","Qatar News Agency (English)","QA","الدوحة","media","national","photography,video",3,"h",""],["QatarRail","قطر للسكك الحديدية","Qatar Rail","QA","الدوحة","transport","national","video,campaigns,3d",4,"m",""],["kuwmun","بلدية الكويت","Kuwait Municipality","KW","مدينة الكويت","municipality","national","awareness,campaigns,infographic",3,"h",""],["tourismbh","هيئة البحرين للسياحة والمعارض","Bahrain Tourism and Exhibitions Authority","BH","المنامة","tourism","national","photography,video,campaigns",4,"h",""],["visitoman_vo","زوروا عُمان","Visit Oman","OM","مسقط","tourism","national","photography,video,campaigns",4,"h",""],["OmaniMOH","وزارة الصحة - سلطنة عمان","Ministry of Health (Oman)","OM","مسقط","health","national","awareness,infographic,campaigns",3,"h",""],["GAMtweets","أمانة عمّان الكبرى","Greater Amman Municipality","JO","عمّان","municipality","city","campaigns,awareness,urban",3,"h",""],["VisitEgypt","زيارة مصر (الموقع الرسمي للسياحة)","Visit Egypt","EG","القاهرة","tourism","national","photography,video,campaigns",4,"m",""],["VisitJordan","هيئة تنشيط السياحة الأردنية","Visit Jordan (Jordan Tourism Board)","JO","عمّان","tourism","national","photography,video,campaigns",4,"m",""],["nycgov","مدينة نيويورك (الحكومة الرسمية)","City of New York","US","نيويورك","municipality","city","awareness,campaigns,infographic",4,"h",""],["NYCMayor","مكتب عمدة نيويورك","Mayor of New York City","US","نيويورك","municipality","city","campaigns,video",3,"h",""],["NYC_DOT","إدارة النقل في نيويورك","NYC Department of Transportation","US","نيويورك","transport","city","awareness,infographic,humor",4,"h",""],["NYCParks","إدارة المتنزهات في نيويورك","NYC Parks","US","نيويورك","environment","city","photography,events,video",4,"h",""],["NYCSanitation","إدارة النظافة في نيويورك","NYC Department of Sanitation","US","نيويورك","environment","city","humor,awareness,campaigns",4,"h",""],["NYPDnews","شرطة نيويورك","NYPD News","US","نيويورك","security","city","awareness,video",3,"h",""],["MTA","هيئة النقل الحضري في نيويورك","Metropolitan Transportation Authority","US","نيويورك","transport","city","awareness,video,campaigns",3,"h",""],["nycgo","السياحة في نيويورك","NYC Tourism + Conventions","US","نيويورك","tourism","city","photography,video,campaigns",4,"m",""],["MayorofLondon","عمدة لندن","Mayor of London","GB","لندن","municipality","city","campaigns,video,awareness",4,"h",""],["TfL","هيئة النقل في لندن","Transport for London","GB","لندن","transport","city","infographic,awareness,campaigns",4,"h",""],["LondonFire","إطفاء لندن","London Fire Brigade","GB","لندن","security","city","awareness,video,humor",4,"h",""],["metpoliceuk","شرطة العاصمة لندن","Metropolitan Police Service","GB","لندن","security","city","awareness,video",3,"h",""],["VisitLondon","زيارة لندن","Visit London","GB","لندن","tourism","city","photography,campaigns,events",4,"m",""],["Paris","مدينة باريس","Ville de Paris","FR","باريس","municipality","city","photography,campaigns,events,urban",4,"h",""],["RATPgroup","مجموعة النقل الباريسي","RATP Group","FR","باريس","transport","city","campaigns,illustration",3,"h",""],["bcn_ajuntament","بلدية برشلونة","Ajuntament de Barcelona","ES","برشلونة","municipality","city","urban,campaigns,illustration",4,"h",""],["Iamsterdam","آي أمستردام","Iamsterdam","NL","أمستردام","tourism","city","campaigns,photography,urban",4,"m",""],["visitberlin","زيارة برلين","visitBerlin","DE","برلين","tourism","city","photography,events,campaigns",3,"m",""],["Stadt_Wien","مدينة فيينا","Stadt Wien","AT","فيينا","municipality","city","campaigns,illustration,awareness",3,"m",""],["VisitCopenhagen","زيارة كوبنهاغن","Wonderful Copenhagen","DK","كوبنهاغن","tourism","city","photography,video,campaigns",4,"m",""],["MADRID","مدينة مدريد","Ayuntamiento de Madrid","ES","مدريد","municipality","city","campaigns,events,urban",3,"h",""],["Roma","روما عاصمة","Roma Capitale","IT","روما","municipality","city","photography,events,campaigns",3,"m",""],["tocho_koho","حكومة طوكيو الحضرية","Tokyo Metropolitan Government","JP","طوكيو","municipality","city","awareness,illustration,campaigns",4,"h",""],["govsg","حكومة سنغافورة","Singapore Government (gov.sg)","SG","سنغافورة","ministry","national","infographic,awareness,motion,campaigns",5,"m",""],["URAsingapore","هيئة إعادة التطوير الحضري في سنغافورة","Urban Redevelopment Authority","SG","سنغافورة","authority","national","urban,infographic,events",3,"m",""],["LTAsg","هيئة النقل البري في سنغافورة","Land Transport Authority","SG","سنغافورة","transport","national","awareness,infographic,video",4,"h",""],["NParksSG","هيئة المتنزهات الوطنية في سنغافورة","National Parks Board Singapore","SG","سنغافورة","environment","national","photography,video,awareness",4,"m",""],["PUBsingapore","هيئة المياه الوطنية في سنغافورة","PUB Singapore","SG","سنغافورة","authority","national","awareness,infographic,campaigns",3,"h",""],["SingaporePolice","شرطة سنغافورة","Singapore Police Force","SG","سنغافورة","security","national","awareness,infographic,video",3,"h",""],["VisitSingapore","زيارة سنغافورة","Visit Singapore","SG","سنغافورة","tourism","national","photography,video,campaigns",4,"m",""],["cityofsydney","مدينة سيدني","City of Sydney","AU","سيدني","municipality","city","campaigns,events,urban,photography",4,"h",""],["CityofMelbourne","مدينة ملبورن","City of Melbourne","AU","ملبورن","municipality","city","events,urban,photography",3,"m",""],["aklcouncil","مجلس أوكلاند","Auckland Council","NZ","أوكلاند","municipality","city","awareness,photography,campaigns",3,"m",""],["TfNSW","هيئة النقل في نيو ساوث ويلز","Transport for NSW","AU","سيدني","transport","regional","awareness,campaigns,video",3,"m",""],["cityoftoronto","مدينة تورنتو","City of Toronto","CA","تورنتو","municipality","city","awareness,campaigns,infographic",3,"m",""],["MTL_Ville","مدينة مونتريال","Ville de Montréal","CA","مونتريال","municipality","city","urban,campaigns,events",3,"m",""],["CityofVancouver","مدينة فانكوفر","City of Vancouver","CA","فانكوفر","municipality","city","urban,awareness,campaigns",3,"h",""],["CTA","هيئة النقل في شيكاغو","Chicago Transit Authority","US","شيكاغو","transport","city","awareness,humor,campaigns",3,"m",""],["LACity","مدينة لوس أنجلوس","City of Los Angeles","US","لوس أنجلوس","municipality","city","awareness,campaigns,events",3,"h",""],["metrolosangeles","مترو لوس أنجلوس","LA Metro","US","لوس أنجلوس","transport","city","campaigns,illustration,awareness",3,"h",""],["sfgov","مدينة سان فرانسيسكو","City and County of San Francisco","US","سان فرانسيسكو","municipality","city","awareness,campaigns,infographic",3,"h",""],["SFMTA_Muni","هيئة النقل في سان فرانسيسكو","SFMTA Muni","US","سان فرانسيسكو","transport","city","humor,awareness,campaigns",3,"h",""],["CityofBoston","مدينة بوسطن","City of Boston","US","بوسطن","municipality","city","awareness,events,campaigns",3,"m",""],["MBTA","هيئة النقل في بوسطن","MBTA","US","بوسطن","transport","city","humor,awareness,campaigns",3,"h",""],["cityofseattle","مدينة سياتل","City of Seattle","US","سياتل","municipality","city","awareness,campaigns,urban",3,"m",""],["austintexasgov","مدينة أوستن","City of Austin","US","أوستن","municipality","city","awareness,events,campaigns",3,"h",""],["GobCDMX","حكومة مدينة مكسيكو","Gobierno de la Ciudad de México","MX","مكسيكو سيتي","municipality","city","campaigns,awareness,illustration",4,"h",""],["AlcaldiaBogota","بلدية بوغوتا","Alcaldía de Bogotá","CO","بوغوتا","municipality","city","campaigns,awareness,urban",3,"m",""],["Alcaldiademed","بلدية ميديين","Alcaldía de Medellín","CO","ميديين","municipality","city","urban,campaigns,events",3,"m",""],["prefsp","بلدية ساو باولو","Prefeitura de São Paulo","BR","ساو باولو","municipality","city","campaigns,awareness,urban",3,"h",""],["GCBA","حكومة مدينة بوينس آيرس","Gobierno de la Ciudad de Buenos Aires","AR","بوينس آيرس","municipality","city","campaigns,awareness,urban",3,"m",""],["CityofCT","مدينة كيب تاون","City of Cape Town","ZA","كيب تاون","municipality","city","awareness,infographic,campaigns",3,"h",""],["NASA","ناسا","NASA","US","واشنطن","space","national","photography,video,3d,campaigns",5,"h",""],["NASAWebb","تلسكوب ناسا ويب","NASA Webb Telescope","US","غرينبيلت","space","national","photography,infographic,video",5,"h",""],["NASAHubble","تلسكوب هابل","NASA Hubble","US","غرينبيلت","space","national","photography,infographic,video",5,"h",""],["NASAEarth","ناسا الأرض","NASA Earth","US","واشنطن","space","national","photography,motion,video",5,"m",""],["NASAJPL","مختبر الدفع النفاث","NASA JPL","US","باسادينا","space","national","3d,video,photography",5,"h",""],["Space_Station","محطة الفضاء الدولية","International Space Station","US","هيوستن","space","national","photography,video",4,"h",""],["esa","وكالة الفضاء الأوروبية","European Space Agency","FR","باريس","space","national","photography,video,3d,infographic",5,"h",""],["ESA_EO","مراقبة الأرض - وكالة الفضاء الأوروبية","ESA Earth Observation","FR","باريس","space","national","photography,motion,infographic",4,"h",""],["CERN","سيرن","CERN","CH","جنيف","space","national","infographic,video,3d",4,"h",""],["NatlParkService","دائرة المتنزهات الوطنية الأمريكية","US National Park Service","US","واشنطن","environment","national","photography,video,campaigns",5,"h",""],["Interior","وزارة الداخلية الأمريكية (الموارد الطبيعية)","US Department of the Interior","US","واشنطن","environment","national","photography,video,campaigns",4,"h",""],["NOAA","الإدارة الوطنية للمحيطات والغلاف الجوي","NOAA","US","واشنطن","environment","national","infographic,photography,motion",4,"h",""],["NOAASatellites","أقمار نواا الصناعية","NOAA Satellites","US","واشنطن","environment","national","motion,photography,infographic",4,"h",""],["NWS","هيئة الأرصاد الجوية الأمريكية","US National Weather Service","US","واشنطن","environment","national","infographic,awareness",4,"h",""],["CDCgov","مراكز السيطرة على الأمراض","US CDC","US","أتلانتا","health","national","infographic,awareness,humor,campaigns",4,"h",""],["fema","الوكالة الفيدرالية لإدارة الطوارئ","FEMA","US","واشنطن","security","national","awareness,infographic",3,"h",""],["Smithsonian","مؤسسة سميثسونيان","Smithsonian Institution","US","واشنطن","culture","national","photography,video,illustration",4,"m",""],["GOVUK","الحكومة البريطانية","GOV.UK","GB","لندن","ministry","national","awareness,infographic,campaigns",4,"h",""],["metoffice","مكتب الأرصاد الجوية البريطاني","Met Office","GB","إكستر","environment","national","infographic,motion,video",4,"h",""],["NHSEngland","هيئة الصحة الوطنية الإنجليزية","NHS England","GB","لندن","health","national","awareness,infographic,campaigns",3,"h",""],["UKParliament","البرلمان البريطاني","UK Parliament","GB","لندن","other","national","video,infographic,illustration",4,"h",""],["RoyalMintUK","دار سك العملة الملكية البريطانية","The Royal Mint","GB","لانتريسانت","culture","national","photography,video,campaigns",4,"h",""],["JMA_kishou","وكالة الأرصاد الجوية اليابانية","Japan Meteorological Agency","JP","طوكيو","environment","national","infographic,awareness",3,"h",""],["JPN_PMO","مكتب رئيس الوزراء الياباني","Prime Minister's Office of Japan","JP","طوكيو","ministry","national","photography,video",3,"h",""],["JapanGov","حكومة اليابان","JapanGov","JP","طوكيو","ministry","national","photography,video,campaigns",4,"h",""],["Australia","السياحة الأسترالية","Tourism Australia","AU","سيدني","tourism","national","photography,video,campaigns",5,"h",""],["nzpolice","شرطة نيوزيلندا","New Zealand Police","NZ","ولنغتون","security","national","humor,video,awareness",5,"h",""],["Rijksoverheid","الحكومة الهولندية","Rijksoverheid","NL","لاهاي","ministry","national","awareness,infographic,campaigns",3,"m",""],["VisitSweden","زيارة السويد","VisitSweden","SE","ستوكهولم","tourism","national","photography,video,campaigns",4,"m",""],["visitnorway","زيارة النرويج","Visit Norway","NO","أوسلو","tourism","national","photography,video,campaigns",5,"h",""],["EU_Commission","المفوضية الأوروبية","European Commission","EU","بروكسل","ministry","national","infographic,motion,campaigns",3,"h",""],["emiratesrc","الهلال الأحمر الإماراتي","Emirates Red Crescent","AE","أبوظبي","health","national","campaigns,awareness",3,"h",""],["Sharjahbookauth","هيئة الشارقة للكتاب","Sharjah Book Authority","AE","الشارقة","culture","city","events,campaigns",4,"h",""],["mohapuae","وزارة الصحة ووقاية المجتمع","Ministry of Health and Prevention","AE","دبي","health","national","awareness,infographic",3,"h",""],["DEWAOfficial","هيئة كهرباء ومياه دبي","Dubai Electricity and Water Authority","AE","دبي","authority","city","campaigns,awareness,motion",4,"h",""],["uaespaceagency","وكالة الإمارات للفضاء","UAE Space Agency","AE","أبوظبي","space","national","video,3d",4,"h",""],["MBRSpaceCentre","مركز محمد بن راشد للفضاء","Mohammed bin Rashid Space Centre","AE","دبي","space","national","video,photography,3d",5,"h",""],["shjarchaeology","هيئة الشارقة للآثار","Sharjah Archaeology Authority","AE","الشارقة","culture","city","photography,video",3,"h",""],["LouvreAbuDhabi","متحف اللوفر أبوظبي","Louvre Abu Dhabi","AE","أبوظبي","culture","city","photography,video,events",5,"h",""],["sharjahart","مؤسسة الشارقة للفنون","Sharjah Art Foundation","AE","الشارقة","culture","city","photography,events",4,"h",""],["UAENMA","الهيئة الوطنية للإعلام","UAE National Media Authority","AE","أبوظبي","media","national","campaigns,video",3,"h",""],["FCSAUAE","المركز الاتحادي للتنافسية والإحصاء","Federal Competitiveness and Statistics Centre","AE","دبي","authority","national","infographic",3,"h",""],["dxb","مطارات دبي","Dubai Airports","AE","دبي","transport","city","photography,video,campaigns",4,"h",""],["Etihad_Rail","قطارات الاتحاد","Etihad Rail","AE","أبوظبي","transport","national","video,3d,urban",4,"h",""],["AmiriDiwan","الديوان الأميري","Amiri Diwan","QA","الدوحة","media","national","photography,video",4,"h",""],["moi_qatar","وزارة الداخلية القطرية","Ministry of Interior (Qatar)","QA","الدوحة","security","national","awareness,motion",3,"h",""],["QNLib","مكتبة قطر الوطنية","Qatar National Library","QA","الدوحة","culture","national","events,photography",4,"h",""],["qatarweather","الأرصاد الجوية القطرية","Qatar Meteorology Department","QA","الدوحة","environment","national","infographic,awareness",3,"h",""],["HukoomiQatar","حكومي، البوابة الإلكترونية لقطر","Hukoomi Qatar e-Government","QA","الدوحة","authority","national","infographic,motion",3,"h",""],["hiaqatar","مطار حمد الدولي","Hamad International Airport","QA","الدوحة","transport","national","photography,video,events",4,"h",""],["QF","مؤسسة قطر","Qatar Foundation","QA","الدوحة","education","national","video,campaigns,events",4,"h",""],["mpw_kw","وزارة الأشغال العامة الكويتية","Ministry of Public Works (Kuwait)","KW","الكويت","ministry","national","urban,infographic",3,"h",""],["MOInformation","وزارة الإعلام الكويتية","Ministry of Information (Kuwait)","KW","الكويت","media","national","video,events",3,"h",""],["KNLibrary","مكتبة الكويت الوطنية","National Library of Kuwait","KW","الكويت","culture","national","events",2,"h",""],["CSBkw","الإدارة المركزية للإحصاء","Central Statistical Bureau (Kuwait)","KW","الكويت","authority","national","infographic",2,"h",""],["moi_bahrain","وزارة الداخلية البحرينية","Ministry of Interior (Bahrain)","BH","المنامة","security","national","awareness,motion",3,"h",""],["bna_ar","وكالة أنباء البحرين","Bahrain News Agency","BH","المنامة","media","national","photography",2,"h",""],["iGABahrain","هيئة المعلومات والحكومة الإلكترونية","Information & eGovernment Authority","BH","المنامة","authority","national","infographic,motion",3,"h",""],["TamkeenBahrain","تمكين","Tamkeen","BH","المنامة","economy","national","campaigns,video",3,"h",""],["SHC_Oman","مدينة السلطان هيثم","Sultan Haitham City","OM","مسقط","giga-project","city","3d,urban,video",4,"h",""],["oaam_oman","متحف عُمان عبر الزمان","Oman Across Ages Museum","OM","منح","culture","national","photography,video",4,"h",""],["NCSIOman","المركز الوطني للإحصاء والمعلومات","National Centre for Statistics & Information","OM","مسقط","authority","national","infographic",4,"h",""],["mtcitoman","وزارة النقل والاتصالات وتقنية المعلومات","Ministry of Transport, Communications and IT (Oman)","OM","مسقط","ministry","national","infographic,urban",3,"h",""],["meraoman","وزارة الأوقاف والشؤون الدينية","Ministry of Endowments and Religious Affairs (Oman)","OM","مسقط","ministry","national","awareness",2,"h",""],["mopwh","وزارة الأشغال العامة والإسكان","Ministry of Public Works and Housing","JO","عمّان","ministry","national","urban,infographic",3,"h",""],["jo_culture","وزارة الثقافة الأردنية","Ministry of Culture (Jordan)","JO","عمّان","culture","national","events",3,"h",""],["statisticsofjo","دائرة الإحصاءات العامة","Department of Statistics (Jordan)","JO","عمّان","authority","national","infographic",3,"h",""],["ncscmjordan","المركز الوطني للأمن وإدارة الأزمات","National Center for Security and Crisis Management","JO","عمّان","security","national","awareness,infographic",3,"h",""],["RHCJO","الديوان الملكي الهاشمي","The Royal Hashemite Court","JO","عمّان","media","national","photography,video",4,"h",""],["jordanegov","الحكومة الأردنية","Government of Jordan","JO","عمّان","media","national","infographic,motion",3,"h",""],["CabinetEgy","مجلس الوزراء المصري","Cabinet of Egypt","EG","القاهرة","media","national","infographic,motion,video",4,"h",""],["TourismandAntiq","وزارة السياحة والآثار","Ministry of Tourism and Antiquities","EG","القاهرة","tourism","national","photography,video,campaigns",4,"h",""],["GrandEGMuseum","المتحف المصري الكبير","Grand Egyptian Museum","EG","الجيزة","culture","national","photography,video,3d",5,"h",""],["NMEC17","المتحف القومي للحضارة المصرية","National Museum of Egyptian Civilization","EG","القاهرة","culture","national","photography,events",4,"h",""],["egy_environment","وزارة البيئة المصرية","Ministry of Environment (Egypt)","EG","القاهرة","environment","national","awareness,infographic",3,"h",""],["mohpegypt","وزارة الصحة والسكان","Ministry of Health and Population (Egypt)","EG","القاهرة","health","national","awareness,infographic",3,"h",""],["CAPMAS_EG","الجهاز المركزي للتعبئة العامة والإحصاء","CAPMAS Egypt","EG","القاهرة","authority","national","infographic",3,"h",""],["bibalexOfficial","مكتبة الإسكندرية","Bibliotheca Alexandrina","EG","الإسكندرية","culture","city","events,photography",4,"h",""],["suezauthorityeg","هيئة قناة السويس","Suez Canal Authority","EG","الإسماعيلية","transport","national","photography,video",3,"h",""],["commune_tanger","جماعة طنجة","Commune de Tanger","MA","طنجة","municipality","city","urban,events",3,"h",""],["crtta_ma","مجلس جهة طنجة تطوان الحسيمة","Tangier-Tetouan-Al Hoceima Regional Council","MA","طنجة","municipality","regional","urban",2,"h",""],["CRFesMeknes","مجلس جهة فاس مكناس","Fez-Meknes Regional Council","MA","فاس","municipality","regional","urban",2,"h",""],["regionalconseil","مجلس جهة الشرق","Oriental Regional Council","MA","وجدة","municipality","regional","urban",2,"h",""],["NARSA_ma","الوكالة الوطنية للسلامة الطرقية","National Road Safety Agency","MA","الرباط","transport","national","awareness,campaigns,motion",4,"h",""],["equipement_eau","وزارة التجهيز والماء","Ministry of Equipment and Water","MA","الرباط","ministry","national","urban,infographic",3,"h",""],["MATUHPV","وزارة إعداد التراب الوطني والتعمير والإسكان وسياسة المدينة","Ministry of Territory Planning, Housing and City Policy","MA","الرباط","ministry","national","urban",3,"h",""],["mjcc_gov","وزارة الشباب والثقافة والتواصل","Ministry of Youth, Culture and Communication","MA","الرباط","culture","national","events,video",3,"h",""],["DGSN_MAROC","المديرية العامة للأمن الوطني","DGSN Morocco","MA","الرباط","security","national","awareness,video",3,"h",""],["hcpmaroc","المندوبية السامية للتخطيط","High Commission for Planning","MA","الرباط","authority","national","infographic",3,"h",""],["IraqiGovt","الحكومة العراقية","Government of Iraq","IQ","بغداد","media","national","photography",2,"h",""],["INA__NEWS","وكالة الأنباء العراقية","Iraqi News Agency","IQ","بغداد","media","national","photography",2,"h",""],["DiscoverTUN","الديوان الوطني التونسي للسياحة","Tunisian National Tourist Office","TN","تونس","tourism","national","photography,video",4,"h",""],["InsTunisia","المعهد الوطني للإحصاء","National Institute of Statistics (Tunisia)","TN","تونس","authority","national","infographic",2,"h",""],["DGPC_CNI","الحماية المدنية الجزائرية","Algerian Civil Protection","DZ","الجزائر","security","national","awareness,video",3,"h",""],["MeteoAlgerie_","الديوان الوطني للأرصاد الجوية","National Meteorological Office (Algeria)","DZ","الجزائر","environment","national","infographic,awareness",2,"h",""],["AlgeriePolice","الشرطة الجزائرية","Algerian Police","DZ","الجزائر","security","national","awareness,video",3,"h",""]];
+const CC={SA:'السعودية',AE:'الإمارات',QA:'قطر',KW:'الكويت',BH:'البحرين',OM:'عُمان',JO:'الأردن',EG:'مصر',MA:'المغرب',TN:'تونس',IQ:'العراق',LB:'لبنان',DZ:'الجزائر',US:'الولايات المتحدة',GB:'المملكة المتحدة',FR:'فرنسا',ES:'إسبانيا',NL:'هولندا',DE:'ألمانيا',AT:'النمسا',DK:'الدنمارك',PT:'البرتغال',IT:'إيطاليا',JP:'اليابان',SG:'سنغافورة',HK:'هونغ كونغ',AU:'أستراليا',NZ:'نيوزيلندا',CA:'كندا',MX:'المكسيك',CO:'كولومبيا',BR:'البرازيل',AR:'الأرجنتين',ZA:'جنوب أفريقيا',EE:'إستونيا',SE:'السويد',NO:'النرويج',IS:'آيسلندا',EU:'الاتحاد الأوروبي',CH:'سويسرا',FI:'فنلندا',KR:'كوريا الجنوبية',TR:'تركيا',IE:'أيرلندا',BE:'بلجيكا',CN:'الصين',IN:'الهند',INT:'منظمات دولية'};
+const GULF=new Set(['AE','QA','KW','BH','OM']);
+const ARAB=new Set(['JO','EG','MA','TN','IQ','LB','DZ','LY','SD','PS','SY','YE','MR']);
+const regOf=c=>c==='SA'?'saudi':GULF.has(c)?'gulf':ARAB.has(c)?'arab':'world';
+const REG={saudi:['السعودية','var(--sa)','#2ee6d6'],gulf:['الخليج','var(--gu)','#7fb2ff'],arab:['العالم العربي','var(--ar)','#ff8f6b'],world:['العالم','var(--wo)','#ffd166']};
+const RK=['saudi','gulf','arab','world'];
+const TYPE={municipality:'بلديات وأمانات',ministry:'وزارات','giga-project':'مشاريع ومدن كبرى',authority:'هيئات ومراكز',tourism:'سياحة',culture:'ثقافة وفنون',transport:'نقل ومواصلات',security:'أمن وطوارئ',health:'صحة',environment:'بيئة وطقس',sports:'رياضة',media:'إعلام واتصال',education:'تعليم',economy:'اقتصاد',space:'فضاء وعلوم',other:'أخرى'};
+const TAG={motion:'موشن جرافيك',video:'فيديو',reels:'ريلز عمودي',infographic:'إنفوجرافيك',photography:'تصوير',campaigns:'حملات',events:'فعاليات',urban:'مشهد حضري',awareness:'توعية','3d':'ثري دي',illustration:'رسوم',humor:'طرافة'};
+const HINT={motion:'راقب إيقاع الانتقالات، ومدة كل لقطة، وكيف تتحرك الأرقام والعناوين.',video:'ادرس أول ثلاث ثوانٍ: كيف يبدأ المقطع وكيف يشد الانتباه قبل التمرير.',reels:'لاحظ الإطار العمودي ومكان النص بعيداً عن أزرار الواجهة.',infographic:'لاحظ ترتيب المعلومة: الرقم الأكبر أولاً، ثم الشرح، ثم المصدر.',photography:'انتبه لزوايا التصوير والإضاءة وتصحيح الألوان الموحّد بين المنشورات.',campaigns:'تتبّع الحملة من أول منشور: الهوية، الوسم، وتكرار الرسالة بصيغ مختلفة.',events:'لاحظ كيف يغطي الحساب الفعالية قبلها وأثناءها وبعدها.',urban:'ادرس طريقة عرض المشاريع: قبل وبعد، الخرائط، ولقطات الدرون.',awareness:'لاحظ صياغة الرسالة التوعوية: قصيرة، إيجابية، وبفعل واضح.','3d':'راقب كيف تُستخدم المجسمات لشرح مشروع لم يُبنَ بعد.',illustration:'لاحظ نظام الرسوم: الألوان، سماكة الخطوط، والشخصيات المتكررة.',humor:'ادرس النبرة: كيف تمزج الطرافة بالرسالة الرسمية دون أن تفقد الجدية.'};
+const X='https://x.com/';
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('atlas:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('atlas:'+k,JSON.stringify(v))}catch(e){}}};
+const xs=(q,f)=>X+'search?q='+encodeURIComponent(q)+'&src=typed_query'+(f?'&f='+f:'');
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
+const MON=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const ic=(id,cls)=>`<svg class="i${cls?' '+cls:''}"><use href="#${id}"/></svg>`;
+const toastEl=$('#toast');let tT;
+const toast=m=>{toastEl.textContent=m;toastEl.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>toastEl.classList.remove('on'),1800)};
+const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('تم النسخ')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();toast(ok?'تم النسخ':'تعذّر النسخ')}};
+
+/* ---------- X embeds ---------- */
+let XW=null;
+const renderXState=()=>{$$('.xstate').forEach(e=>{e.className='xstate'+(XW===true?' ok':XW===false?' no':'');e.textContent=XW===true?'تشغيل منشورات X داخل الموقع يعمل':XW===false?'التشغيل داخل الموقع يعمل في النسخة المستضافة فقط، والروابط تعمل هنا':'جارٍ تجهيز مشغّل X…'})};
+const xp=new Promise(res=>{const done=v=>{if(XW!==null)return;XW=v;res(v);renderXState()};try{const s=document.createElement('script');s.src='https://platform.twitter.com/widgets.js';s.async=true;s.charset='utf-8';s.onload=()=>{const t0=Date.now();const w=()=>{if(window.twttr&&twttr.widgets&&twttr.widgets.createTweet)done(true);else if(Date.now()-t0>5000)done(false);else setTimeout(w,100)};w()};s.onerror=()=>done(false);document.head.append(s)}catch(e){done(false)}setTimeout(()=>done(false),10000)});
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const tid=u=>{const m=String(u||'').match(/(?:x|twitter)\.com\/(?:#!\/)?\w{1,15}\/status(?:es)?\/(\d{1,25})/i);return m?m[1]:''};
+const embedTweet=async(el,id)=>{if(!(await xp)){el.remove();return false}el.innerHTML='';const r=await twttr.widgets.createTweet(id,el,{lang:'ar',dnt:true,theme:dark()?'dark':'light',conversation:'none',align:'center'}).catch(()=>null);if(!r){el.innerHTML='<p class="meta" style="padding:10px">تعذّر عرض المنشور هنا، ربما حُذف أو أصبح خاصاً.</p>';return false}return true};
+const embedTL=async(el,src,open)=>{const fb=m=>{el.innerHTML=`<p class="meta" style="padding:14px;margin:0">${m} <a href="${esc(open)}" target="_blank" rel="noopener">افتح في X</a></p>`};el.innerHTML='<p class="meta" style="padding:14px;margin:0">جارٍ التحميل…</p>';
+ if(!(await xp)){fb('العرض داخل الموقع متاح في النسخة المستضافة فقط.');return}
+ const box=document.createElement('div');el.innerHTML='';el.append(box);
+ const need='لم يظهر الخط الزمني: يعرضه X داخل المواقع لمن سجّل دخوله في نفس المتصفح فقط. سجّل دخولك بحساب المشروع على x.com ثم اضغط «اعرض هنا» مرة أخرى، أو';
+ const tm=setTimeout(()=>{const f=box.querySelector('iframe');if(box.isConnected&&(!f||f.offsetHeight<60))fb(need)},10000);
+ const r=await twttr.widgets.createTimeline(src,box,{height:680,lang:'ar',dnt:true,theme:dark()?'dark':'light',chrome:'noheader nofooter noborders transparent'}).catch(()=>null);
+ if(!r&&box.isConnected){clearTimeout(tm);fb(need)}};
+const toTw=u=>String(u).replace(/^https?:\/\/(www\.)?x\.com/i,'https://twitter.com');
+
+/* ---------- data ---------- */
+let custom=store.get('custom',[]);
+const fav=new Set(store.get('fav',[]));
+const notes=store.get('notes',{});
+const mk=r=>({h:r[0],ar:r[1]||r[2]||r[0],en:r[2]||'',cc:r[3]||'INT',city:r[4]||'',type:TYPE[r[5]]?r[5]:'other',lvl:r[6]||'',tags:String(r[7]||'').split(',').filter(t=>TAG[t]),st:Math.min(5,Math.max(1,+r[8]||3)),mid:r[9]==='m',note:r[10]||'',r:regOf(r[3]||'INT')});
+let A=[];
+const build=()=>{const seen=new Set();A=[];for(const a of RAW.map(mk).concat(custom.map(c=>Object.assign(mk(c),{own:1})))){const k=a.h.toLowerCase();if(seen.has(k))continue;seen.add(k);A.push(a)}};
+build();
+const byH=h=>A.find(a=>a.h.toLowerCase()===String(h).toLowerCase());
+const STRIP=/^(أمانة|امانة|بلدية|وزارة|هيئة|الهيئة|مركز|المركز|برنامج|حكومة|مدينة|محافظة|شرطة|إدارة|الإدارة|دائرة|مكتب|المكتب|مديرية|المديرية|مؤسسة|مجلس|منطقة|عمدة|عمدية|ولاية|بوابة|حساب)\s+/;
+const letter=a=>{let s=a.ar.trim();for(let i=0;i<3;i++)s=s.replace(STRIP,'');s=s.replace(/^ال(?=..)/,'');return (/^[اأإآ]/.test(s)?s.slice(0,2):s.charAt(0))||a.h.charAt(0)};
+const norm=s=>String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ً-ْ]/g,'');
+const pips=n=>`<span class="pips" title="قيمة الإلهام ${n} من 5" aria-label="قيمة الإلهام ${n} من 5">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</span>`;
+const LK=h=>[['i-ext','الحساب',X+h],['i-play','فيديو',xs(`from:${h} filter:videos -filter:replies`,'live')],['i-img','صور',xs(`from:${h} filter:images -filter:replies`,'live')],['i-trend','الأقوى',xs(`from:${h} filter:media -filter:replies`,'top')]];
+const links=h=>LK(h).map(([i,t,u])=>`<a class="ab" href="${esc(u)}" target="_blank" rel="noopener">${ic(i)}${t}</a>`).join('');
+const AV={"bqaiq_mun":"https://pbs.twimg.com/profile_images/2054151837272412160/OaGzecuW_200x200.jpg","baladyatalula":"https://pbs.twimg.com/profile_images/1169171193217396736/B5OQvjRk_200x200.jpg","hafrbatinamana":"https://pbs.twimg.com/profile_images/2105689230789783552/h3XI1OPy_200x200.jpg","alkhafji_mun":"https://pbs.twimg.com/profile_images/2054564220872560640/mInRMlwi_200x200.jpg","khm_sa":"https://pbs.twimg.com/profile_images/1971531918291128320/yTkT1hwn_200x200.jpg","mun_yanbu":"https://pbs.twimg.com/profile_images/1866920620300075009/80lUQMl6_200x200.jpg","tc_gov":"https://pbs.twimg.com/profile_images/1975102212637360128/kDCQ31U8_200x200.jpg","qatif_mun":"https://pbs.twimg.com/profile_images/2063569033694248960/H0jt2PQ4_200x200.jpg","dhahran_mun":"https://pbs.twimg.com/profile_images/1973718382747820032/fAej-j1K_200x200.jpg","amanat_hail":"https://pbs.twimg.com/profile_images/2107541543359762432/zfmadQTS_200x200.jpg","balady_gov":"https://pbs.twimg.com/profile_images/1855685111850700800/hiFTLAAh_200x200.jpg","nbm_gov":"https://pbs.twimg.com/profile_images/2107917220907003904/O14oVIOq_200x200.jpg","khobar_mun":"https://pbs.twimg.com/profile_images/2104645554504429568/SIt_xWgz_200x200.jpg","asirmunicipal":"https://pbs.twimg.com/profile_images/1971530207556157440/bdJL7ced_200x200.jpg","momah_sa":"https://pbs.twimg.com/profile_images/1815404581142056960/aKz0Xj4T_200x200.jpg","amantalbaha":"https://pbs.twimg.com/profile_images/2102397288089833472/9xKvjUqE_200x200.jpg","najranmunicipal":"https://pbs.twimg.com/profile_images/2025874326361083904/uGfJRhg-_200x200.jpg","amanaalmadinah":"https://pbs.twimg.com/profile_images/1356649796686217222/E0kD-hUC_200x200.jpg","jubail_mun":"https://pbs.twimg.com/profile_images/2054850774501380096/okJoary7_200x200.jpg","alahsamun":"https://pbs.twimg.com/profile_images/1724869761505320961/6RtonSOV_200x200.jpg","easterneamana":"https://pbs.twimg.com/profile_images/1922939478047412224/xW7Ir0ye_200x200.jpg","onaizah_muni":"https://pbs.twimg.com/profile_images/1839172257710526464/fpdzk5Lx_200x200.jpg","amanatalriyadh":"https://pbs.twimg.com/profile_images/2026000480288047105/YcbIOAQO_200x200.jpg","amanataljouf":"https://pbs.twimg.com/profile_images/2104066702661013505/d-axPshC_200x200.jpg","qassimmun":"https://pbs.twimg.com/profile_images/2104137614085275648/QBRxENw4_200x200.jpg","holymakkah":"https://pbs.twimg.com/profile_images/2062990780424204288/pYGXXHiO_200x200.png","jeddahamanah":"https://pbs.twimg.com/profile_images/1708764117266272256/JHr0iYtu_200x200.jpg","ksia":"https://pbs.twimg.com/profile_images/1982398430908485632/cNuEewv8_200x200.jpg","diriyahco":"https://pbs.twimg.com/profile_images/1612729017685131264/l3-magd6_200x200.jpg","expo2030riyadh":"https://pbs.twimg.com/profile_images/2006666430155051008/AoNpp2lk_200x200.jpg","mynusuk":"https://pbs.twimg.com/profile_images/2023105960009465857/2K6FdBsl_200x200.jpg","riyadhair":"https://pbs.twimg.com/profile_images/2013586624869781504/QQsMgxJZ_200x200.jpg","ewc_ar":"https://pbs.twimg.com/profile_images/2057122004445106176/ZI8DDQUJ_200x200.jpg","safoundingday":"https://pbs.twimg.com/profile_images/2023758076864851974/fVh0p8CJ_200x200.jpg","asda_aseer":"https://pbs.twimg.com/profile_images/2010734801980895232/KKgNrcSC_200x200.jpg","jcd_sa":"https://pbs.twimg.com/profile_images/1471818311071678465/sYBl3nVa_200x200.jpg","jeddahcentral":"https://pbs.twimg.com/profile_images/1471788842357338115/n22pG1xi_200x200.jpg","sehhatyapp":"https://pbs.twimg.com/profile_images/1623307856597471233/wiuHyENq_200x200.jpg","ksgafal":"https://pbs.twimg.com/profile_images/2104112938801942529/1HmyLZpQ_200x200.jpg","dgagovsa":"https://pbs.twimg.com/profile_images/2104497876462075904/mzkL5Ezx_200x200.jpg","ehsansa":"https://pbs.twimg.com/profile_images/1767608110661705728/6XQYQtDd_200x200.jpg","ncvcksa":"https://pbs.twimg.com/profile_images/1886724777882025984/_K51anlO_200x200.jpg","sda_sharqia":"https://pbs.twimg.com/profile_images/1497941014526443529/SRXtYaGF_200x200.jpg","mimgov":"https://pbs.twimg.com/profile_images/2103816353635315712/s5DJG4ak_200x200.jpg","saudiexim":"https://pbs.twimg.com/profile_images/2105247892655009792/8GJCSCGN_200x200.jpg","mocperformart":"https://pbs.twimg.com/profile_images/1243129047565164544/rAubckDJ_200x200.jpg","roshnksa":"https://pbs.twimg.com/profile_images/2046508204436111360/DB1VR83j_200x200.jpg","sauditourism":"https://pbs.twimg.com/profile_images/1985724725574750209/GYxzf762_200x200.jpg","visitsaudi":"https://pbs.twimg.com/profile_images/1863171347351773184/mHsoTwvB_200x200.jpg","sdaia_sa":"https://pbs.twimg.com/profile_images/2104221710161412096/QKj8BVye_200x200.jpg","fashionmoc":"https://pbs.twimg.com/profile_images/1269559012346994688/UWt2h_zz_200x200.jpg","filmmoc":"https://pbs.twimg.com/profile_images/1237668847731322880/NM27QEZY_200x200.jpg","mocculinary":"https://pbs.twimg.com/profile_images/1237666939943739409/EGmnyk0B_200x200.jpg","mocmuseums":"https://pbs.twimg.com/profile_images/1237671190283661312/wcmZ6E5J_200x200.jpg","mocheritage":"https://pbs.twimg.com/profile_images/2007780874834546688/vyV7kkmO_200x200.jpg","mocvisualarts":"https://pbs.twimg.com/profile_images/1237673254778736641/3AKpSZp4_200x200.jpg","moc_music":"https://pbs.twimg.com/profile_images/1340581171206471683/tzN9n4VA_200x200.jpg","archmoc":"https://pbs.twimg.com/profile_images/1237664411734728705/2kDvP1s6_200x200.jpg","greenriyadh_sa":"https://pbs.twimg.com/profile_images/2123401071594807296/sNBgKaJR_200x200.jpg","sportsblvdsa":"https://pbs.twimg.com/profile_images/1972274873679425536/Q6yHsCVX_200x200.jpg","kingsalmanpark":"https://pbs.twimg.com/profile_images/1107980249504071680/zSNk36fZ_200x200.jpg","redseaglobal":"https://pbs.twimg.com/profile_images/1672285775017254912/hiMki5Lh_200x200.jpg","saudispace":"https://pbs.twimg.com/profile_images/1668734978111287298/H4KfQXoC_200x200.jpg","mocsaudi":"https://pbs.twimg.com/profile_images/2006470620947578882/qQ3ttizS_200x200.jpg","rcmc_ksa":"https://pbs.twimg.com/profile_images/2094382598424342529/NV8HZHRU_200x200.jpg","pifsaudi":"https://pbs.twimg.com/profile_images/1749839271924523008/o9PIWeCZ_200x200.jpg","rega_ksa":"https://pbs.twimg.com/profile_images/1809690988639666176/RYLP_zXU_200x200.jpg","modgovksa":"https://pbs.twimg.com/profile_images/1607032803534716930/yUkGxZCe_200x200.jpg","nca_ksa":"https://pbs.twimg.com/profile_images/1957839135953035264/PgYnBkpm_200x200.jpg","neom":"https://pbs.twimg.com/profile_images/922751431098228736/HngcBzxf_200x200.jpg","rcu_sa":"https://pbs.twimg.com/profile_images/1846595737326383104/DPmMny6u_200x200.jpg","qiddiya":"https://pbs.twimg.com/profile_images/2098353589357887500/XsP27ujg_200x200.jpg","saudi_tga":"https://pbs.twimg.com/profile_images/2061068925543022593/QFiM0Es6_200x200.jpg","madinaauthority":"https://pbs.twimg.com/profile_images/1826638436964392960/xPqD_BIg_200x200.jpg","moenergy_saudi":"https://pbs.twimg.com/profile_images/2036713444053749760/Ra9hveW5_200x200.jpg","monshaatsa":"https://pbs.twimg.com/profile_images/1619640938711629825/XYNeYS1W_200x200.jpg","ksrelief":"https://pbs.twimg.com/profile_images/1574338895164182529/okYXi0LM_200x200.jpg","mosgovsa":"https://pbs.twimg.com/profile_images/1868947891210842112/vutjSzci_200x200.jpg","ksagaca":"https://pbs.twimg.com/profile_images/1892288317300903936/_3obFxxZ_200x200.jpg","sanggovsa":"https://pbs.twimg.com/profile_images/2101670967130939392/BNF5It-p_200x200.jpg","mcitgovsa":"https://pbs.twimg.com/profile_images/1665269314155433987/fN7OsfYK_200x200.jpg","zatca_sa":"https://pbs.twimg.com/profile_images/1629754343422394368/38q1yaiT_200x200.jpg","makkahauthority":"https://pbs.twimg.com/profile_images/1972168438358392832/hXp4B_QW_200x200.jpg","hajministry":"https://pbs.twimg.com/profile_images/2051915150823768070/EAhYktiB_200x200.jpg","moisaudiarabia":"https://pbs.twimg.com/profile_images/1073305064494780416/vfsVINCY_200x200.jpg","media_ksa":"https://pbs.twimg.com/profile_images/2104102304676737024/62upoEuT_200x200.jpg","stats_saudi":"https://pbs.twimg.com/profile_images/1660224462896214017/PjSxCLgM_200x200.jpg","moe_gov_sa":"https://pbs.twimg.com/profile_images/1707503139249696768/CzcTuxe4_200x200.jpg","sarsaudirailway":"https://pbs.twimg.com/profile_images/1893769534231785473/FgibY3hC_200x200.jpg","emoroor":"https://pbs.twimg.com/profile_images/907686404418887680/_HBRJw0t_200x200.jpg","mediasrca":"https://pbs.twimg.com/profile_images/1628000280150175745/eZW2f1Nm_200x200.jpg","miskksa":"https://pbs.twimg.com/profile_images/2110030630893330432/k0yK8xXf_200x200.jpg","rcrcsa":"https://pbs.twimg.com/profile_images/1175802228701052929/lSrTLaPH_200x200.jpg","ithra":"https://pbs.twimg.com/profile_images/2104157285270302720/UK9_RzLx_200x200.jpg","sakani":"https://pbs.twimg.com/profile_images/1957428996209020928/V8ClU1Q4_200x200.jpg","sdb_sa":"https://pbs.twimg.com/profile_images/2104466217821999104/rVPK06_i_200x200.jpg","rcjy1":"https://pbs.twimg.com/profile_images/1764340235750563841/55PVoGEQ_200x200.jpg","absher":"https://pbs.twimg.com/profile_images/2023028789677092864/DkrY1PH5_200x200.jpg","mewa_ksa":"https://pbs.twimg.com/profile_images/1795113660903231488/6fCPt4Iy_200x200.jpg","spagov":"https://pbs.twimg.com/profile_images/1176417909054328832/9vRqF_-__200x200.jpg","spl":"https://pbs.twimg.com/profile_images/2066549427766992896/A-8f0GQL_200x200.jpg","ncmksa":"https://pbs.twimg.com/profile_images/1895495590030483456/n99BOU8L_200x200.jpg","mojksa":"https://pbs.twimg.com/profile_images/1177132404475142150/AkUUX8uD_200x200.jpg","saudi_fda":"https://pbs.twimg.com/profile_images/1649075292122521602/Acrfz1dk_200x200.jpg","mofksa":"https://pbs.twimg.com/profile_images/2084193583431557120/fJlmAdTw_200x200.jpg","saudimoh":"https://pbs.twimg.com/profile_images/1330796606237659136/8adgGnoD_200x200.jpg","nwc_media":"https://pbs.twimg.com/profile_images/1441322726459797515/Gp_SdMY__200x200.jpg","saudi_airlines":"https://pbs.twimg.com/profile_images/1708124435083833344/B1FWovCp_200x200.jpg","spl_ksa_online":"https://pbs.twimg.com/profile_images/1761719614457708544/IODK6WwM_200x200.jpg"};let avOn=true;
+const UA=h=>`https://unavatar.io/x/${encodeURIComponent(h)}?fallback=false`;
+document.addEventListener('securitypolicyviolation',e=>{if(/img/.test(e.effectiveDirective||e.violatedDirective||'')&&avOn){avOn=false;document.querySelectorAll('img.av').forEach(i=>i.remove())}});
+document.addEventListener('error',e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains('av'))return;const h=t.dataset.h;if(avOn&&!t.dataset.f&&AV[h]){t.dataset.f='1';t.src=UA(h)}else t.remove()},true);
+const avImg=a=>{if(!avOn)return '';const h=a.h.toLowerCase();return `<img class="av" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-h="${esc(h)}" src="${esc(AV[h]||UA(a.h))}">`};
+const mono=a=>`<div class="mono" style="background:${REG[a.r][1]};color:${REG[a.r][2]}"><span style="color:var(--on)">${esc(letter(a))}</span>${avImg(a)}</div>`;
+
+/* ---------- hero ---------- */
+const renderFigs=()=>{const muni=A.filter(a=>a.type==='municipality').length;const cs=new Set(A.map(a=>a.cc)).size;const top=A.filter(a=>a.st>=4).length;
+$('#figs').innerHTML=[[A.length,'حساباً رسمياً'],[muni,'بلدية وأمانة'],[cs,'دولة'],[top,'حساباً ملهماً جداً']].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('')};
+const mapEl=$('#map'),svg=$('#mapsvg');let drawn=false;
+const cities=r=>{const m=new Map();for(const a of A)if(a.r===r&&a.city){m.set(a.city,(m.get(a.city)||0)+1)}return [...m.entries()].sort((x,y)=>y[1]-x[1]).map(x=>x[0])};
+const drawMap=()=>{const W=mapEl.clientWidth,H=mapEl.clientHeight;if(!W||!H)return;
+ const nar=W<600,bw=nar?84:150,xA=W-bw-8,xL=6,cx=(xA+xL)/2,mh=nar?Math.max(62,W*.17):Math.min(130,W*.11),gap=nar?18:23;
+ const ys=RK.map((_,i)=>H*(.12+i*.253)),ym=RK.map((_,i)=>H/2+(i-1.5)*gap);
+ let g='';
+ RK.forEach((r,i)=>{const col=REG[r][2],y=ys[i],m=ym[i],d=Math.abs(m-y),x2=cx+mh,x1=x2+d,x3=cx-mh,x4=x3-d,n=A.filter(a=>a.r===r).length;
+  const sw=nar?7:9;
+  let st='';const names=cities(r);let ni=0;
+  const seg=(from,to)=>{const len=from-to;if(len<60)return;const k=Math.min(5,Math.floor(len/(nar?70:104))+1);for(let j=0;j<k;j++){const x=k===1?(from+to)/2:from-j*(len/(k-1));const nm=names[ni++];st+=`<rect x="${x-(nar?5:6)}" y="${y-(nar?5:6)}" width="${nar?10:12}" height="${nar?10:12}" transform="rotate(45 ${x} ${y})" fill="#fff" stroke="${col}" stroke-width="3"/>`;if(nm&&!nar)st+=`<text x="${x}" y="${y-15}" text-anchor="middle" font-size="13" fill="#fff">${esc(nm)}</text>`}};
+  seg(xA-34,x1+(nar?36:64));seg(x4-(nar?36:64),xL+30);
+  g+=`<g class="ln${F.r!=='all'&&F.r!==r?' dim':''}" data-r="${r}" tabindex="0" role="button" aria-label="اعرض حسابات ${REG[r][0]}"><path class="l" pathLength="1" d="M${xA} ${y}H${x1}L${x2} ${m}H${x3}L${x4} ${y}H${xL+10}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linejoin="miter" stroke-linecap="square"/><path d="M${xL+10} ${y-11}V${y+11}" stroke="${col}" stroke-width="${sw}" stroke-linecap="butt"/>${st}<rect x="${xA}" y="${y-18}" width="${bw}" height="36" fill="${col}"/><text x="${xA+bw/2}" y="${y+5}" text-anchor="middle" font-size="${nar?13:15}" font-weight="600" fill="#130d38" class="ns">${esc(nar?REG[r][0].replace('العالم العربي','العربي'):REG[r][0]+'  '+n)}</text></g>`});
+ const hx=cx-mh-8,hw=2*mh+16,hy=ym[0]-24,hh=ym[3]-ym[0]+48;
+ g+=`<g class="hub" tabindex="0" role="button" aria-label="ابدأ جولة اليوم"><rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="#fff" stroke="none"/>${RK.map((r,i)=>`<rect x="${hx-6}" y="${ym[i]-6}" width="12" height="12" fill="${REG[r][2]}" stroke="#130d38" stroke-width="2"/><rect x="${hx+hw-6}" y="${ym[i]-6}" width="12" height="12" fill="${REG[r][2]}" stroke="#130d38" stroke-width="2"/>`).join('')}<text x="${cx}" y="${H/2-2}" text-anchor="middle" font-size="${nar?15:18}" font-weight="700" fill="#130d38" class="ns">جولة اليوم</text><text x="${cx}" y="${H/2+20}" text-anchor="middle" font-size="13" fill="#4f4a78" class="ns">${nar?'ابدأ هنا':'كل الجهات في بحث واحد'}</text></g>`;
+ svg.innerHTML=g;
+ if(!drawn){svg.classList.add('draw');drawn=true;setTimeout(()=>svg.classList.remove('draw'),1700)}};
+const mapRO=new ResizeObserver(drawMap);
+
+/* ---------- directory ---------- */
+const F=Object.assign({r:'all',cc:'',type:'',tags:[],q:'',sort:'stars',fav:false},store.get('f',{}));
+let shown=48;
+const match=(a,skip)=>{if(skip!=='r'&&F.r!=='all'&&a.r!==F.r)return false;if(skip!=='cc'&&F.cc&&a.cc!==F.cc)return false;if(skip!=='type'&&F.type&&a.type!==F.type)return false;if(skip!=='tags'&&F.tags.length&&!F.tags.some(t=>a.tags.includes(t)))return false;if(F.fav&&!fav.has(a.h.toLowerCase()))return false;if(F.q){const q=norm(F.q.trim()).replace(/^@/,'');if(q&&!norm([a.ar,a.en,a.h,a.city,CC[a.cc],TYPE[a.type]].join(' ')).includes(q))return false}return true};
+const sorter={stars:(a,b)=>b.st-a.st||RK.indexOf(a.r)-RK.indexOf(b.r)||a.ar.localeCompare(b.ar,'ar'),name:(a,b)=>a.ar.localeCompare(b.ar,'ar'),country:(a,b)=>RK.indexOf(a.r)-RK.indexOf(b.r)||(CC[a.cc]||a.cc).localeCompare(CC[b.cc]||b.cc,'ar')||b.st-a.st};
+const view=()=>A.filter(a=>match(a)).sort(sorter[F.sort]||sorter.stars);
+const card=a=>{const k=a.h.toLowerCase();return `<article class="card"><div class="ch">${mono(a)}<div class="who"><button class="nm" data-open="${esc(a.h)}">${esc(a.ar)}</button>${a.en&&a.en!==a.ar?`<div class="en">${esc(a.en)}</div>`:''}<a class="hd" href="${esc(X+a.h)}" target="_blank" rel="noopener">@${esc(a.h)}</a></div><button class="fav" data-cmp="${esc(a.h)}" aria-pressed="${CMP.has(k)}" aria-label="أضف للمقارنة" title="أضف للمقارنة">${ic('i-cmp')}</button><button class="fav" data-fav="${esc(a.h)}" aria-pressed="${fav.has(k)}" aria-label="المفضلة">${ic('i-heart')}</button></div><div class="meta">${esc(CC[a.cc]||a.cc)}${a.city?' · '+esc(a.city):''} · ${esc(TYPE[a.type])}</div><div class="row2">${pips(a.st)}${a.tags.slice(0,3).map(t=>`<span class="tg">${TAG[t]}</span>`).join('')}${notes[k]?'<span class="tg">ملاحظتك</span>':''}${a.own?'<span class="tg">مضاف منك</span>':''}${a.note?`<span class="tg warn">${esc(a.note)}</span>`:''}</div><div class="acts">${links(a.h)}</div></article>`};
+const chip=(attr,val,label,n,on,extra='')=>`<button class="chip" ${attr}="${esc(val)}" aria-pressed="${on}">${extra}${label}${n!=null?` <small>${n}</small>`:''}</button>`;
+const renderFilters=()=>{
+ const rc=k=>A.filter(a=>(k==='all'||a.r===k)&&match(a,'r')).length;
+ $('#rchips').innerHTML=chip('data-r','all','الكل',rc('all'),F.r==='all')+RK.map(r=>chip('data-r',r,REG[r][0],rc(r),F.r===r,`<i class="dot" style="background:${REG[r][1]}"></i>`)).join('');
+ const tc={};for(const a of A)if(match(a,'type'))tc[a.type]=(tc[a.type]||0)+1;
+ $('#tchips').innerHTML=chip('data-t','','كل الجهات',null,!F.type)+Object.keys(TYPE).filter(t=>tc[t]).map(t=>chip('data-t',t,TYPE[t],tc[t],F.type===t)).join('');
+ const gc={};for(const a of A)if(match(a,'tags'))for(const t of a.tags)gc[t]=(gc[t]||0)+1;
+ $('#gchips').innerHTML=Object.keys(TAG).filter(t=>gc[t]).map(t=>chip('data-g',t,TAG[t],gc[t],F.tags.includes(t))).join('');
+ const ccs=[...new Set(A.filter(a=>match(a,'cc')).map(a=>a.cc))].sort((x,y)=>(CC[x]||x).localeCompare(CC[y]||y,'ar'));
+ if(F.cc&&!ccs.includes(F.cc))F.cc='';
+ $('#cc').innerHTML=`<option value="">كل الدول</option>`+ccs.map(c=>`<option value="${esc(c)}"${F.cc===c?' selected':''}>${esc(CC[c]||c)}</option>`).join('');
+ $('#favOnly').setAttribute('aria-pressed',F.fav);$('#favN').textContent=fav.size;$('#sort').value=F.sort;if($('#q').value!==F.q)$('#q').value=F.q};
+const renderGrid=()=>{const v=view();$('#resn').textContent=`${v.length} حساباً من أصل ${A.length}`;
+ $('#grid').innerHTML=v.slice(0,shown).map(card).join('');
+ $('#grid').insertAdjacentHTML('afterend','');
+ const e=$('#grid').nextElementSibling;
+ $('#more').innerHTML=v.length>shown?`<button class="btn" id="moreB">عرض ${Math.min(48,v.length-shown)} حساباً إضافياً</button>`:'';
+ if(!v.length)$('#grid').innerHTML=`<div class="empty" style="grid-column:1/-1">لا توجد حسابات بهذه الفلاتر. <button class="btn sm" data-reset>مسح الفلاتر</button></div>`};
+const renderDir=()=>{store.set('f',F);renderFilters();renderGrid();$$('.ln',svg).forEach(g=>g.classList.toggle('dim',F.r!=='all'&&F.r!==g.dataset.r))};
+const renderSpot=()=>{const c=A.filter(a=>a.st>=4&&!a.own).sort((x,y)=>x.h.localeCompare(y.h));if(!c.length){$('#spot').innerHTML='';return}
+ const day=Math.floor(today().getTime()/864e5);const a=c[day%c.length];const h=a.tags.map(t=>HINT[t]).filter(Boolean)[0]||'تصفّح أقوى منشوراته ولاحظ ما يتكرر في تصاميمه.';
+ $('#spot').innerHTML=`<div class="spot">${mono(a)}<div><div class="k">حساب اليوم للدراسة</div><h3><button class="nm" data-open="${esc(a.h)}" style="color:var(--on);font:inherit">${esc(a.ar)}</button></h3><p>${esc(CC[a.cc]||'')} · ${esc(TYPE[a.type])}. ${esc(h)}</p></div><div class="acts">${links(a.h)}</div></div>`};
+
+/* ---------- account dialog ---------- */
+const dA=$('#dA');let cur=null;
+const openAcct=h=>{const a=byH(h);if(!a)return;cur=a;const k=a.h.toLowerCase();
+ const sim=A.filter(b=>b!==a&&b.type===a.type&&(b.r===a.r||b.st>=4)).sort((x,y)=>(y.r===a.r)-(x.r===a.r)||y.st-x.st).slice(0,8);
+ const hints=a.tags.map(t=>HINT[t]).filter(Boolean);if(!hints.length)hints.push('تصفّح أقوى منشوراته ولاحظ ما يتكرر في تصاميمه.');
+ dA.innerHTML=`<div class="dh">${mono(a)}<div class="who"><h3>${esc(a.ar)}</h3>${a.en?`<div class="en">${esc(a.en)}</div>`:''}<a class="hd" href="${esc(X+a.h)}" target="_blank" rel="noopener">@${esc(a.h)}</a><div class="meta">${esc(CC[a.cc]||a.cc)}${a.city?' · '+esc(a.city):''} · ${esc(TYPE[a.type])}</div></div><button class="x" data-close aria-label="إغلاق">${ic('i-close')}</button></div>
+ <div class="db">
+  <div class="row2">${pips(a.st)}${a.tags.map(t=>`<span class="tg">${TAG[t]}</span>`).join('')}${a.mid?'<span class="tg warn">تحقق من الحساب قبل الاعتماد عليه</span>':''}${a.note?`<span class="tg warn">${esc(a.note)}</span>`:''}</div>
+  <div><h4>روابط سريعة</h4><div class="ql">${[['i-ext','الحساب',X+a.h],['i-grid','شبكة الوسائط',X+a.h+'/media'],['i-play','أحدث الفيديوهات',xs(`from:${a.h} filter:videos -filter:replies`,'live')],['i-img','أحدث الصور',xs(`from:${a.h} filter:images -filter:replies`,'live')],['i-trend','الأعلى تفاعلاً',xs(`from:${a.h} filter:media -filter:replies`,'top')],['i-search','كل المنشورات بلا ردود',xs(`from:${a.h} -filter:replies`,'live')]].map(([i,t,u])=>`<a class="ab" href="${esc(u)}" target="_blank" rel="noopener">${ic(i)}${t}</a>`).join('')}</div></div>
+  <div><h4>ابحث داخل الحساب</h4><div class="f2"><input id="sk" placeholder="كلمة: اليوم الوطني، حديقة، مطر" aria-label="كلمة البحث"><select id="sm" aria-label="النوع"><option value="filter:media">كل الوسائط</option><option value="filter:videos">فيديو</option><option value="filter:images">صور</option><option value="">الكل</option></select><input type="date" id="s1" aria-label="من تاريخ"><input type="date" id="s2" aria-label="إلى تاريخ"></div><div class="frow" style="margin-top:8px"><a class="btn pri" id="sgo" target="_blank" rel="noopener">${ic('i-search')}ابحث في X</a><span class="meta">مثال: ابحث عن «اليوم الوطني» بين 20 و 25 سبتمبر لترى تغطيتهم كاملة.</span></div></div>
+  <div><h4>آخر منشوراته داخل الموقع</h4><button class="btn sm" id="ptl" type="button">${ic('i-play')}اعرضها هنا</button><div class="tl" id="ptlbox" hidden style="margin-top:8px"></div></div>
+  <div><h4>ماذا تدرس هنا</h4><ul class="hint">${hints.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+  <div><h4>ملاحظاتك</h4><textarea id="an" placeholder="ما الذي أعجبك؟ أسلوب، خط، موسيقى، فكرة حملة…">${esc(notes[k]||'')}</textarea></div>
+  ${sim.length?`<div><h4>حسابات مشابهة</h4><div class="sim">${sim.map(b=>`<button class="chip" data-open="${esc(b.h)}"><i class="dot" style="background:${REG[b.r][1]}"></i>${esc(b.ar)}</button>`).join('')}</div></div>`:''}
+  <div class="dfoot"><span class="frow"><button class="btn sm" data-fav="${esc(a.h)}" aria-pressed="${fav.has(k)}">${ic('i-heart')}${fav.has(k)?'في المفضلة':'أضف للمفضلة'}</button><button class="btn sm" data-copy="@${esc(a.h)}">${ic('i-copy')}انسخ المعرّف</button></span>${a.own?`<button class="btn sm" data-delacct="${esc(a.h)}">${ic('i-trash')}احذف من الدليل</button>`:''}</div>
+ </div>`;
+ const upd=()=>{const kw=$('#sk',dA).value.trim(),m=$('#sm',dA).value,s1=$('#s1',dA).value,s2=$('#s2',dA).value;let q=`from:${a.h} ${kw?'('+kw+') ':''}${m} -filter:replies`;if(s1)q+=' since:'+s1;if(s2)q+=' until:'+ds(addD(pd(s2),1));$('#sgo',dA).href=xs(q.replace(/\s+/g,' ').trim(),'top')};
+ ['#sk','#sm','#s1','#s2'].forEach(s=>$(s,dA).addEventListener('input',upd));upd();
+ $('#ptl',dA).addEventListener('click',()=>{const b=$('#ptlbox',dA);b.hidden=false;embedTL(b,{sourceType:'profile',screenName:a.h},X+a.h)});
+ $('#an',dA).addEventListener('input',e=>{const v=e.target.value;if(v.trim())notes[k]=v;else delete notes[k];store.set('notes',notes)});
+ if(!dA.open)dA.showModal();dA.scrollTop=0};
+dA.addEventListener('close',()=>{renderGrid()});
+const toggleFav=h=>{const k=h.toLowerCase();fav.has(k)?fav.delete(k):fav.add(k);store.set('fav',[...fav]);renderFilters();if(F.fav)renderGrid();$$(`[data-fav]`).forEach(b=>{if(b.dataset.fav.toLowerCase()===k){b.setAttribute('aria-pressed',fav.has(k));if(b.classList.contains('btn'))b.innerHTML=ic('i-heart')+(fav.has(k)?'في المفضلة':'أضف للمفضلة')}});renderDaily()};
+
+/* ---------- add account ---------- */
+const dAdd=$('#dAdd');
+const openAdd=()=>{dAdd.innerHTML=`<div class="dh"><div class="who"><h3>أضف حساباً للدليل</h3><div class="meta">يُحفظ في متصفحك ويظهر مع باقي الحسابات</div></div><button class="x" data-close aria-label="إغلاق">${ic('i-close')}</button></div>
+ <form class="db" id="addF"><div class="f2"><label class="f">المعرّف أو الرابط<input id="nh" required placeholder="@example" dir="ltr"></label><label class="f">الاسم بالعربية<input id="nar" required></label><label class="f">الاسم بالإنجليزية<input id="nen"></label><label class="f">المدينة<input id="ncity"></label><label class="f">الدولة<select id="ncc">${Object.keys(CC).map(c=>`<option value="${c}">${CC[c]}</option>`).join('')}</select></label><label class="f">نوع الجهة<select id="nty">${Object.keys(TYPE).map(t=>`<option value="${t}">${TYPE[t]}</option>`).join('')}</select></label><label class="f">قيمة الإلهام<select id="nst">${[5,4,3,2,1].map(n=>`<option${n===3?' selected':''}>${n}</option>`).join('')}</select></label></div>
+ <div><h4>أسلوب المحتوى</h4><div class="chips wrapc" id="ntg">${Object.keys(TAG).map(t=>chip('data-nt',t,TAG[t],null,false)).join('')}</div></div>
+ <div class="dfoot"><button class="btn pri" type="submit">${ic('i-plus')}أضف</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`;
+ dAdd.showModal();
+ $('#ntg',dAdd).addEventListener('click',e=>{const b=e.target.closest('[data-nt]');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')});
+ $('#addF',dAdd).addEventListener('submit',e=>{e.preventDefault();let h=$('#nh',dAdd).value.trim().replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i,'').replace(/^@/,'').split(/[/?#\s]/)[0];
+  if(!/^\w{1,15}$/.test(h)){toast('المعرّف غير صالح');return}if(byH(h)){toast('الحساب موجود في الدليل');dAdd.close();openAcct(h);return}
+  const tg=$$('[data-nt][aria-pressed=true]',dAdd).map(b=>b.dataset.nt).join(',');
+  custom.push([h,$('#nar',dAdd).value.trim(),$('#nen',dAdd).value.trim(),$('#ncc',dAdd).value,$('#ncity',dAdd).value.trim(),$('#nty',dAdd).value,'city',tg,+$('#nst',dAdd).value,'h','']);
+  store.set('custom',custom);build();dAdd.close();renderAll();toast('أضيف الحساب');openAcct(h)})};
+
+/* ---------- daily ---------- */
+const GROUPS=[['sa-muni','بلديات وأمانات السعودية',a=>a.cc==='SA'&&a.type==='municipality'],['sa-gov','الجهات الحكومية السعودية',a=>a.cc==='SA'&&a.type!=='municipality'],['gulf-muni','بلديات الخليج',a=>a.r==='gulf'&&a.type==='municipality'],['gulf-gov','الجهات الحكومية الخليجية',a=>a.r==='gulf'&&a.type!=='municipality'],['arab','العالم العربي',a=>a.r==='arab'],['world-city','مدن العالم',a=>a.r==='world'&&(a.type==='municipality'||a.lvl==='city')],['world-gov','جهات ووكالات عالمية',a=>a.r==='world'&&!(a.type==='municipality'||a.lvl==='city')],['fav','مفضلتي',a=>fav.has(a.h.toLowerCase())],['view','نتيجة الفلترة الحالية في الدليل',a=>match(a)]];
+const PER=[[0,'اليوم'],[1,'منذ أمس'],[3,'3 أيام'],[7,'أسبوع'],[30,'شهر']];
+const MED=[['videos','فيديو'],['images','صور'],['media','كل الوسائط'],['all','الكل']];
+const SRT=[['top','الأفضل'],['live','الأحدث'],['media','شبكة الوسائط']];
+const MIN=[0,10,50,100,500,1000];
+const D=Object.assign({g:'sa-muni',p:1,m:'media',s:'top',min:0,kw:''},store.get('d',{}));
+const PRE=[['أقوى فيديوهات الأمانات هذا الأسبوع',{g:'sa-muni',p:7,m:'videos',s:'top',min:10,kw:''}],['جديد اليوم من الأمانات',{g:'sa-muni',p:0,m:'media',s:'live',min:0,kw:''}],['تصاميم الجهات السعودية هذا الأسبوع',{g:'sa-gov',p:7,m:'images',s:'top',min:50,kw:''}],['أفضل فيديوهات الخليج هذا الأسبوع',{g:'gulf-gov',p:7,m:'videos',s:'top',min:50,kw:''}],['بلديات الخليج منذ أمس',{g:'gulf-muni',p:1,m:'media',s:'live',min:0,kw:''}],['مدن العالم: الأعلى تفاعلاً هذا الشهر',{g:'world-city',p:30,m:'media',s:'top',min:200,kw:''}],['حملات توعوية',{g:'sa-muni',p:30,m:'media',s:'top',min:0,kw:'حملة OR توعية OR توعوية'}],['قبل وبعد',{g:'sa-muni',p:30,m:'media',s:'top',min:0,kw:'"قبل وبعد" OR "قبل و بعد"'}],['جاهزية الأمطار',{g:'sa-muni',p:7,m:'videos',s:'top',min:0,kw:'أمطار OR الأمطار OR سيول'}],['مفضلتي منذ أمس',{g:'fav',p:1,m:'media',s:'live',min:0,kw:''}]];
+const tail=o=>[o.m!=='all'?'filter:'+o.m:'',o.min?'min_faves:'+o.min:'','-filter:replies','since:'+ds(addD(today(),-o.p)),o.kw.trim()?'('+o.kw.trim()+')':''].filter(Boolean).join(' ');
+const chunk=(hs,t,max=470)=>{const q=x=>'('+x.map(h=>'from:'+h).join(' OR ')+') '+t;const out=[];let c=[];for(const h of hs){const n=c.concat(h);if(c.length&&q(n).length>max){out.push(c);c=[h]}else c=n}if(c.length)out.push(c);return out.map(x=>({hs:x,q:q(x)}))};
+const doneKey=()=>'done:'+ds(today());
+const renderCtl=()=>{const seg=(k,arr)=>`<div class="seg" data-k="${k}">${arr.map(([v,l])=>chip('data-v',v,l,null,String(D[k])===String(v))).join('')}</div>`;
+ $('#ctl').innerHTML=`<label class="f">المجموعة<select id="dg">${GROUPS.map(([k,l,fn])=>`<option value="${k}"${D.g===k?' selected':''}>${l} (${A.filter(fn).length})</option>`).join('')}</select></label>
+ <div class="f"><label class="f">الفترة</label>${seg('p',PER)}</div><div class="f"><label class="f">نوع المحتوى</label>${seg('m',MED)}</div><div class="f"><label class="f">الترتيب في X</label>${seg('s',SRT)}</div><div class="f"><label class="f">حد أدنى للإعجابات</label>${seg('min',MIN.map(n=>[n,n?n.toLocaleString('ar-SA'):'بلا حد']))}</div>
+ <label class="f">كلمة مفتاحية (اختياري)<input id="dkw" value="${esc(D.kw)}" placeholder="مثال: حديقة OR ممشى"></label>
+ <button class="btn" id="dcopy">${ic('i-copy')}انسخ حسابات المجموعة لإنشاء قائمة X</button>`};
+const renderDaily=()=>{store.set('d',D);const g=GROUPS.find(x=>x[0]===D.g)||GROUPS[0];const list=A.filter(g[2]).sort((a,b)=>b.st-a.st||a.ar.localeCompare(b.ar,'ar'));
+ const bs=chunk(list.map(a=>a.h),tail(D));const done=new Set(store.get(doneKey(),[]));const base=[D.g,D.p,D.m,D.s,D.min,D.kw].join('|');
+ const nd=bs.filter((_,i)=>done.has(base+'|'+i)).length;
+ $('#pn').textContent=`${nd}/${bs.length}`;$('#pb').style.width=bs.length?(nd/bs.length*100)+'%':'0';$('#pl').textContent=bs.length?(nd===bs.length?'أنهيت جولة هذه المجموعة اليوم':'دفعات راجعتها اليوم'):'';
+ $('#batches').innerHTML=bs.length?bs.map((b,i)=>{const id=base+'|'+i;const nm=b.hs.map(h=>byH(h)).filter(Boolean);const avg=(nm.reduce((s,a)=>s+a.st,0)/nm.length).toFixed(1);
+  return `<div class="batch${done.has(id)?' done':''}"><h3>الدفعة ${i+1} <small>${b.hs.length} حساباً · تقييم ${avg}</small></h3><p>${nm.slice(0,4).map(a=>esc(a.ar)).join('، ')}${nm.length>4?` و${nm.length-4} غيرها`:''}</p><div class="bt"><a class="btn pri" href="${esc(xs(b.q,D.s))}" target="_blank" rel="noopener" data-done="${esc(id)}">${ic('i-ext')}افتح في X</a><button class="btn" data-copy="${esc(b.q)}" aria-label="انسخ الاستعلام" title="انسخ الاستعلام">${ic('i-copy')}</button></div></div>`}).join(''):`<div class="empty" style="grid-column:1/-1">${D.g==='fav'?'لم تضف حسابات للمفضلة بعد. اضغط القلب على أي بطاقة في الدليل.':'لا توجد حسابات في هذه المجموعة.'}</div>`};
+const markDone=id=>{const k=doneKey();const s=new Set(store.get(k,[]));s.add(id);store.set(k,[...s]);setTimeout(renderDaily,300)};
+
+/* ---------- calendar ---------- */
+const OCC=[
+['يوم التأسيس السعودي','وطني','02-22','#يوم_التأسيس',['قصة بصرية تربط الحي التاريخي بالمدينة اليوم','هوية مستلهمة من رموز يوم التأسيس: النخلة والخيل والصقر والسوق']],
+['يوم العلم السعودي','وطني','03-11','#يوم_العلم',['موشن يتتبع العلم في معالم المدينة','دليل مصوّر لآداب رفع العلم وأماكنه في الطرق والمباني']],
+['اليوم الوطني السعودي','وطني','09-23','#اليوم_الوطني_السعودي',['فيديو «مدينتي قبل وبعد» عبر عقود','تجهيز الشوارع والإنارة من الدرون مع عدّ تنازلي']],
+['العيد الوطني الكويتي','وطني الخليج','02-25','#العيد_الوطني_الكويتي',['لاحظ كيف تمزج الجهات الكويتية الأرشيف بالحاضر','ألوان العلم في تفاصيل الحياة اليومية']],
+['العيد الوطني العُماني','وطني الخليج','11-20','#العيد_الوطني_العماني',['تغطيات المدن والولايات بالدرون','الهوية التراثية في تصميم الشعارات']],
+['عيد الاتحاد الإماراتي','وطني الخليج','12-02','#عيد_الاتحاد',['ادرس حملات العدّ التنازلي متعددة الأيام','تصاميم الإمارات السبع كسلسلة موحدة']],
+['العيد الوطني البحريني','وطني الخليج','12-16','#العيد_الوطني_البحريني',['إنارة الشوارع والمعالم بلقطات ليلية','الأرقام التنموية في بطاقات متحركة']],
+['اليوم الوطني القطري','وطني الخليج','12-18','#اليوم_الوطني_القطري',['دمج الخط العربي بالعلم والعنابي','فعاليات درب الساعي وتغطيتها الحية']],
+['اليوم العالمي للغة العربية','عالمي','12-18','#اليوم_العالمي_للغة_العربية',['لافتات المدينة بخطوط عربية مختلفة','سلسلة «كلمة اليوم» من أسماء الأحياء والشوارع']],
+['اليوم العالمي للتطوع','عالمي','12-05','#اليوم_العالمي_للتطوع',['قصص متطوعي النظافة والتشجير','عدّاد ساعات التطوع في المدينة']],
+['اليوم الدولي للأشخاص ذوي الإعاقة','عالمي','12-03','#اليوم_الدولي_للأشخاص_ذوي_الإعاقة',['جولة POV على كرسي متحرك في الأرصفة الجديدة','خريطة المرافق المهيأة']],
+['اليوم العالمي للمياه','عالمي','03-22','#اليوم_العالمي_للمياه',['ري الحدائق بالمياه المعالجة بالأرقام','نصيحة واحدة كبيرة في بطاقة مربعة']],
+['ساعة الأرض','عالمي','lastSat-03','#ساعة_الأرض',['لقطة قبل/بعد لإطفاء الإنارة في معلم','تايم لابس ليلي للمدينة']],
+['يوم الصحة العالمي','عالمي','04-07','#يوم_الصحة_العالمي',['المماشي ومسارات الدراجات كدعوة للحركة','الرقابة الصحية على الأغذية بصيغة قصة']],
+['يوم الأرض','عالمي','04-22','#يوم_الأرض',['التشجير بالأرقام وخريطة الأحياء الأكثر خضرة','سلسلة إعادة التدوير في البيت']],
+['اليوم العالمي للبيئة','عالمي','06-05','#اليوم_العالمي_للبيئة',['مبادرات التشجير والمسطحات الخضراء','إنفوجرافيك المخلفات وإعادة تدويرها']],
+['يوم السياحة العالمي','عالمي','09-27','#يوم_السياحة_العالمي',['أماكن لا يعرفها الزوار في مدينتك','واجهات بحرية ومتنزهات بلقطات سينمائية']],
+['اليوم العالمي للموئل','عالمي','firstMon-10','#اليوم_العالمي_للموئل',['جودة الحياة والإسكان والأحياء','مقارنة الحي قبل التطوير وبعده']],
+['يوم المعلم العالمي','عالمي','10-05','#يوم_المعلم',['قصة معلم من الحي','الطرق الآمنة حول المدارس']],
+['اليوم العالمي للمدن','عالمي','10-31','#اليوم_العالمي_للمدن',['مشاريع أنسنة المدينة بالأرقام','صوت السكان: ماذا تحب في مدينتك؟']],
+['اليوم العالمي للطفل','عالمي','11-20','#اليوم_العالمي_للطفل',['الحدائق والملاعب الجديدة بعيون الأطفال','رسومات الأطفال لمدينتهم كهوية للحملة']],
+['شهر رمضان المبارك','ديني',{n:'2027-02-08',p:'2026-02-18'},'#رمضان',['استعدادات الأسواق والرقابة قبل الشهر','إضاءات وزينة الشوارع وجداول الخدمات']],
+['عيد الفطر','ديني',{n:'2027-03-10',p:'2026-03-20'},'#عيد_الفطر',['تهنئة بهوية المدينة وأماكن الاحتفال','ساحات العيد والفعاليات بالدرون']],
+['موسم الحج ويوم عرفة','ديني',{n:'2027-05-15',p:'2026-05-26'},'#الحج',['الخدمات الميدانية بلقطات إنسانية','الأرقام التشغيلية في بطاقات متحركة']],
+['عيد الأضحى','ديني',{n:'2027-05-16',p:'2026-05-27'},'#عيد_الأضحى',['المسالخ والاشتراطات بصيغة دليل مختصر','النظافة بعد العيد بفيديو تايم لابس']],
+['رأس السنة الهجرية','ديني',{n:'2027-06-06',p:'2026-06-16'},'#السنة_الهجرية',['حصاد العام بالأرقام','خطط العام الجديد بخريطة زمنية']]
+];
+const occDate=(rule,y)=>{if(rule.startsWith('lastSat')){const m=+rule.split('-')[1];const d=new Date(y,m,0);d.setDate(d.getDate()-((d.getDay()+1)%7));return d}if(rule.startsWith('firstMon')){const m=+rule.split('-')[1];const d=new Date(y,m-1,1);d.setDate(1+((8-d.getDay())%7));return d}const [m,dd]=rule.split('-').map(Number);return new Date(y,m-1,dd)};
+const occWhen=o=>{const t=today(),r=o[2];if(typeof r==='object'){const n=pd(r.n),p=pd(r.p);return n>=t?{n,p}:null}let n=occDate(r,t.getFullYear());let p;if(n<t){p=n;n=occDate(r,t.getFullYear()+1)}else{p=occDate(r,t.getFullYear()-1)}return{n,p}};
+const occQ=(tag,p)=>xs(`${tag} filter:media min_faves:100 since:${ds(addD(p,-2))} until:${ds(addD(p,4))}`,'top');
+const muniQ=p=>{const hs=A.filter(a=>a.cc==='SA'&&a.type==='municipality').sort((a,b)=>b.st-a.st).map(a=>a.h);const c=chunk(hs,`filter:media -filter:replies since:${ds(addD(p,-3))} until:${ds(addD(p,3))}`)[0];return c?xs(c.q,'top'):''};
+const renderCal=()=>{const t=today();const L=OCC.map(o=>({o,w:occWhen(o)})).filter(x=>x.w).sort((a,b)=>a.w.n-b.w.n);
+ let html='',season='';const mth=t.getMonth();
+ if([10,11,0,1].includes(mth)){const p=addD(t,-30);const c=chunk(A.filter(a=>a.cc==='SA'&&a.type==='municipality').sort((a,b)=>b.st-a.st).map(a=>a.h),`filter:videos -filter:replies since:${ds(p)} (أمطار OR الأمطار OR سيول)`)[0];
+  season=`<article class="occ season"><div class="dt"><b>الآن</b><span>نوفمبر – فبراير</span></div><h3>موسم الأمطار والسيول</h3><div class="cd">موسم جارٍ</div><ul><li>جاهزية فرق الطوارئ وتصريف المياه بلقطات ميدانية</li><li>إرشادات السلامة في بطاقة واحدة واضحة</li></ul><div class="bt">${c?`<a class="btn sm" href="${esc(xs(c.q,'top'))}" target="_blank" rel="noopener">${ic('i-play')}فيديوهات الأمانات آخر 30 يوماً</a>`:''}</div></article>`}
+ html+=L.slice(0,13).map(({o,w},i)=>{const days=Math.round((w.n-t)/864e5);const lunar=typeof o[2]==='object';const mq=muniQ(w.p);
+  return `<article class="occ${i===0?' first':''}"><div class="dt"><b>${w.n.getDate()}</b><span>${MON[w.n.getMonth()]}</span><span>${o[1]}</span></div><h3>${esc(o[0])}</h3><div class="cd">${days===0?'<b>اليوم</b>':days===1?'<b>غداً</b>':days===2?'بعد <b>يومين</b>':`بعد <b>${days}</b> ${days<=10?'أيام':'يوماً'}`}${lunar?' · تقريبي':''} · ${esc(o[3])}</div><ul>${o[4].map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="bt"><a class="btn sm" href="${esc(occQ(o[3],w.p))}" target="_blank" rel="noopener">${ic('i-trend')}الأكثر انتشاراً في ${w.p.getFullYear()}</a>${mq?`<a class="btn sm" href="${esc(mq)}" target="_blank" rel="noopener">${ic('i-grid')}ماذا نشرت الأمانات</a>`:''}</div></article>`+(i===0?season:'')}).join('');
+ $('#cal').innerHTML=html};
+
+/* ---------- idea generator ---------- */
+const GEN={
+ f:['ريلز عمودي مدته 20 ثانية','موشن جرافيك 15 ثانية','كاروسيل من 4 صور','إنفوجرافيك واحد مكثّف','فيديو قبل وبعد بشاشة مقسومة','تايم لابس لمراحل المشروع','لقطات درون سينمائية','مجسّم ثلاثي الأبعاد للمشروع','ستوب موشن بمجسمات صغيرة','مقابلة ميدانية قصيرة','ثريد مصوّر من 5 منشورات','خريطة متحركة','رسوم توضيحية مسطحة','بطاقة أرقام كبيرة','فيديو بعين المواطن POV','كوميكس من 4 لوحات'],
+ t:[['أنسنة الشوارع وممرات المشاة','أنسنة'],['جاهزية الأمطار وتصريف السيول','أمطار'],['الحدائق والمسطحات الخضراء','حديقة'],['التشجير والسعودية الخضراء','تشجير'],['النظافة العامة وفرز النفايات','نظافة'],['البلاغات وسرعة الاستجابة 940','بلاغات'],['تحسين المشهد الحضري','المشهد الحضري'],['مشاريع الطرق والجسور','طرق'],['الرقابة على المطاعم والأسواق','رقابة'],['الرخص والخدمات الرقمية','رخص'],['معالجة التشوه البصري','التشوه البصري'],['الواجهات البحرية والمتنزهات','واجهة بحرية'],['الفعاليات والمواسم','فعاليات'],['ملاعب ومساحات الأطفال','ملاعب'],['الإنارة الذكية والاستدامة','إنارة'],['الأحياء التاريخية والتراث العمراني','تراث'],['يوم في حياة عامل نظافة','عامل نظافة'],['مكافحة الحشرات ونواقل الأمراض','مكافحة'],['المواقف والنقل العام','مواقف'],['حصاد العام بالأرقام','حصاد']],
+ s:['أيزومتري ثلاثي الأبعاد','تايبوغرافي عربي متحرك','ألوان الهوية مع مساحات بيضاء واسعة','كولاج صور حقيقية مع رسم يدوي','أسلوب الخرائط واللافتات الإرشادية','صلصال وكلايميشن','إضاءة غروب سينمائية','رسوم مسطحة Flat','أبيض وأسود مع لون واحد بارز','صور أرشيفية بإطارات قديمة','خط ثلث أو ديواني مع تصميم حديث','نمط بطاقات بيانات نظيف'],
+ h:['ابدأ بسؤال: هل تعرف كم…؟','ابدأ بالرقم الأكبر في أول ثانيتين','افتح بلقطة «قبل» لافتة ثم اكشف «بعد»','صوت الشارع الحقيقي قبل أي موسيقى','خطأ شائع يقع فيه السكان','عدّ تنازلي لافتتاح','تصويت في المنشور يدعو للمشاركة','تحدٍّ: اعثر على الفرق','معلومة لا يعرفها كثيرون','شهادة مواطن في جملة واحدة']};
+const GK=[['f','الصيغة','var(--sa)'],['t','الموضوع','var(--gu)'],['s','الأسلوب البصري','var(--ar)'],['h','الافتتاحية','var(--wo)']];
+const G=Object.assign({f:1,t:1,s:0,h:1,lock:{}},store.get('g',{}));
+const gv=k=>{const v=GEN[k][G[k]%GEN[k].length];return Array.isArray(v)?v[0]:v};
+const briefTxt=()=>`${gv('f')} عن «${gv('t')}» بأسلوب ${gv('s')}، والافتتاحية: ${gv('h')}`;
+const renderGen=()=>{store.set('g',G);$('#slots').innerHTML=GK.map(([k,l,c])=>`<div class="slot${G.lock[k]?' locked':''}"><div class="k"><span><i style="border-color:${c}"></i>${l}</span><button class="lock" data-lock="${k}" aria-pressed="${!!G.lock[k]}" aria-label="${G.lock[k]?'إلغاء التثبيت':'تثبيت'}">${ic(G.lock[k]?'i-lock':'i-unlock')}</button></div><div class="v">${esc(gv(k))}</div></div>`).join('');
+ $('#brief').textContent=briefTxt()+'.';const kw=GEN.t[G.t%GEN.t.length][1];$('#exIdea').href=xs(`${kw} filter:media min_faves:20 lang:ar -filter:replies`,'top')};
+const spin=()=>{for(const [k] of GK){if(G.lock[k])continue;const n=GEN[k].length;let x=G[k];while(x===G[k]&&n>1)x=Math.floor(Math.random()*n);G[k]=x}const gen=$('#gen');gen.classList.remove('roll');void gen.offsetWidth;gen.classList.add('roll');renderGen()};
+
+/* ---------- board ---------- */
+let idb=null;const mem=new Map();let items=[];const urls=new Map();
+const BF={tag:'',q:''};
+const idbOpen=()=>new Promise(res=>{try{const r=indexedDB.open('atlas-board',1);r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}});
+const bAll=()=>new Promise(res=>{if(!idb)return res([...mem.values()]);try{const r=idb.transaction('items').objectStore('items').getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>res([])}catch(e){res([...mem.values()])}});
+const bPut=it=>new Promise(res=>{mem.set(it.id,it);if(!idb)return res(true);try{const t=idb.transaction('items','readwrite');t.objectStore('items').put(it);t.oncomplete=()=>res(true);t.onerror=()=>{toast('تعذّر الحفظ، ربما امتلأت مساحة المتصفح');res(false)}}catch(e){res(false)}});
+const bDel=id=>new Promise(res=>{mem.delete(id);if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id)}if(!idb)return res();try{const t=idb.transaction('items','readwrite');t.objectStore('items').delete(id);t.oncomplete=()=>res();t.onerror=()=>res()}catch(e){res()}});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const urlOf=it=>{if(!it.blob)return '';if(!urls.has(it.id))urls.set(it.id,URL.createObjectURL(it.blob));return urls.get(it.id)};
+const BTAG=Object.assign({},TAG,{national:'مناسبة وطنية',ramadan:'رمضان والأعياد',type:'خطوط',color:'ألوان',layout:'تخطيط',ideaT:'فكرة'});
+const bView=()=>items.filter(it=>(!BF.tag||(it.tags||[]).includes(BF.tag))&&(!BF.q||norm([it.title,it.note,it.handle,it.url].join(' ')).includes(norm(BF.q)))).sort((a,b)=>b.t-a.t);
+const renderBoard=async()=>{items=await bAll();const used={};for(const it of items)for(const t of it.tags||[])used[t]=(used[t]||0)+1;
+ $('#bchips').innerHTML=chip('data-bt','','الكل',items.length,!BF.tag)+Object.keys(used).map(t=>chip('data-bt',t,BTAG[t]||t,used[t],BF.tag===t)).join('');
+ const v=bView();
+ $('#mason').innerHTML=v.length?v.map(it=>{const a=it.handle?byH(it.handle):null;const twid=it.kind==='link'?tid(it.url):'';const media=twid&&XW!==false?`<div class="emb" data-tw="${twid}"></div>`:it.kind==='media'?(it.mime&&it.mime.startsWith('video')?`<video src="${urlOf(it)}" muted loop playsinline preload="metadata" data-show="${it.id}"></video>`:`<img src="${urlOf(it)}" alt="${esc(it.title||'لقطة محفوظة')}" loading="lazy" data-show="${it.id}">`):'';
+  return `<div class="bi${it.kind==='idea'?' idea':''}">${media}<div class="bb">${it.title?`<h3>${esc(it.title)}</h3>`:''}${it.note?`<p>${esc(it.note)}</p>`:''}${it.url?`<a class="src" href="${esc(it.url)}" target="_blank" rel="noopener">${ic('i-link')} فتح المنشور</a>`:''}<div class="row2">${it.ex?'<span class="tg">مثال</span>':''}${(it.tags||[]).map(t=>`<span class="tg">${esc(BTAG[t]||t)}</span>`).join('')}</div><div class="bx"><span class="src">${a?'@'+esc(a.h):it.handle?'@'+esc(it.handle):''}</span><span class="frow"><button class="fav" data-show="${it.id}" aria-label="اعرض">${ic('i-present')}</button><button class="fav" data-edit="${it.id}" aria-label="تعديل">${ic('i-edit')}</button></span></div></div></div>`}).join(''):`<div class="empty">اللوحة فارغة${BF.tag||BF.q?' بهذه الفلترة':''}. الصق رابط منشور، أو ارفع لقطات الشاشة، أو احفظ فكرة من المولّد.</div>`;
+ $$('#mason .emb[data-tw]').forEach(e=>embObs.observe(e))};
+const embObs=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){embObs.unobserve(en.target);embedTweet(en.target,en.target.dataset.tw)}},{rootMargin:'500px'});
+const addLink=async u=>{u=String(u||'').trim();const id=tid(u);if(!id){toast('الصق رابط منشور من X بصيغة …/status/…');return false}if(items.some(x=>tid(x.url)===id)){toast('المنشور موجود في اللوحة');return false}const m=u.match(/(?:x|twitter)\.com\/(\w{1,15})\/status/i);const h=m&&m[1].toLowerCase()!=='i'?m[1]:'';
+ await bPut({id:uid(),kind:'link',url:u.split('?')[0],handle:h,title:'',note:'',tags:[],t:Date.now()});await renderBoard();toast('أضيف المنشور إلى اللوحة');return true};
+const addFiles=async fl=>{let n=0;for(const f of fl){if(!/^(image|video)\//.test(f.type))continue;if(f.size>80*1024*1024){toast('الملف أكبر من 80MB');continue}await bPut({id:uid(),kind:'media',blob:f,mime:f.type,title:f.name.replace(/\.[^.]+$/,''),tags:[],note:'',t:Date.now()});n++}if(n){toast(`أضيف ${n} إلى اللوحة`);await renderBoard()}};
+const dItem=$('#dItem');
+const openItem=async(id,preset)=>{const it=id?items.find(x=>x.id===id):Object.assign({id:uid(),kind:'link',tags:[],t:Date.now(),title:'',note:'',url:'',handle:''},preset||{});if(!it)return;const isNew=!id;
+ dItem.innerHTML=`<div class="dh"><div class="who"><h3>${isNew?'أضف رابط منشور':'تعديل العنصر'}</h3><div class="meta">ضع رابط المنشور من X مع ملاحظتك لتعود إليه لاحقاً</div></div><button class="x" data-close aria-label="إغلاق">${ic('i-close')}</button></div>
+ <form class="db" id="itF">${it.kind!=='idea'?`<label class="f">رابط المنشور<input id="iu" value="${esc(it.url||'')}" placeholder="https://x.com/…/status/…" dir="ltr"></label>`:''}<div class="f2"><label class="f">العنوان<input id="it" value="${esc(it.title||'')}"></label><label class="f">الحساب<input id="ih" list="hl" value="${esc(it.handle||'')}" placeholder="المعرّف" dir="ltr"></label></div><datalist id="hl">${A.map(a=>`<option value="${esc(a.h)}">${esc(a.ar)}</option>`).join('')}</datalist>
+ <label class="f">ملاحظة<textarea id="in">${esc(it.note||'')}</textarea></label><div><h4>وسوم</h4><div class="chips wrapc" id="itg">${Object.keys(BTAG).map(t=>chip('data-it',t,BTAG[t],null,(it.tags||[]).includes(t))).join('')}</div></div>
+ <div class="dfoot"><button class="btn pri" type="submit">حفظ</button>${isNew?'':`<button class="btn" type="button" id="idel">${ic('i-trash')}حذف</button>`}</div></form>`;
+ dItem.showModal();
+ $('#itg',dItem).addEventListener('click',e=>{const b=e.target.closest('[data-it]');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')});
+ $('#iu',dItem)?.addEventListener('change',e=>{const m=e.target.value.match(/(?:x|twitter)\.com\/(\w{1,15})\/status/i);if(m&&!$('#ih',dItem).value)$('#ih',dItem).value=m[1]});
+ $('#itF',dItem).addEventListener('submit',async e=>{e.preventDefault();const u=$('#iu',dItem);const url=u?u.value.trim():'';if(u&&url&&!/^https?:\/\//i.test(url)){toast('الرابط يجب أن يبدأ بـ https://');return}
+  Object.assign(it,{url,title:$('#it',dItem).value.trim(),handle:$('#ih',dItem).value.trim().replace(/^@/,''),note:$('#in',dItem).value.trim(),tags:$$('[data-it][aria-pressed=true]',dItem).map(b=>b.dataset.it)});delete it.ex;
+  if(it.kind==='link'&&!it.url&&!it.note&&!it.title){toast('أضف رابطاً أو ملاحظة');return}
+  await bPut(it);dItem.close();renderBoard();toast('تم الحفظ')});
+ $('#idel',dItem)?.addEventListener('click',async()=>{await bDel(it.id);dItem.close();renderBoard();toast('حُذف العنصر')})};
+const seed=async()=>{if(store.get('seeded',false))return;store.set('seeded',true);if(items.length)return;const t=Date.now();
+ await bPut({id:uid(),kind:'idea',title:'كيف تستخدم اللوحة',note:'ارفع لقطات شاشة أو مقاطع أعجبتك من X، وسمها بالأسلوب، ثم اضغط «وضع العرض» لتعرضها على فريقك بملء الشاشة.',tags:['ideaT'],t:t,ex:1});
+ await bPut({id:uid(),kind:'idea',title:'فكرة: موسم الأمطار',note:'موشن جرافيك 15 ثانية عن «جاهزية الأمطار وتصريف السيول» بأسلوب أيزومتري ثلاثي الأبعاد، والافتتاحية: ابدأ بالرقم الأكبر في أول ثانيتين.',tags:['ideaT','motion','awareness'],t:t-1,ex:1});
+ await bPut({id:uid(),kind:'idea',title:'فكرة: أنسنة شارع',note:'كاروسيل قبل وبعد لشارع واحد: صورة لكل زاوية بنفس موقع الكاميرا، وخط زمني صغير أسفل كل صورة.',tags:['ideaT','urban','photography'],t:t-2,ex:1})};
+
+/* ---------- presentation ---------- */
+const show=$('#show');let SI=0,SL=[],sTimer=null;
+const sRender=()=>{const it=SL[SI];if(!it){closeShow();return}const a=it.handle?byH(it.handle):null;
+ const twid=it.kind==='link'?tid(it.url):'';
+ $('#stage').innerHTML=it.kind==='media'?(it.mime.startsWith('video')?`<video src="${urlOf(it)}" controls autoplay muted loop playsinline></video>`:`<img src="${urlOf(it)}" alt="${esc(it.title||'')}">`):twid?'<div class="emb" id="semb"></div>':`<div class="big">${esc(it.note||it.title||it.url||'')}</div>`;
+ if(twid)embedTweet($('#semb'),twid).then(ok=>{if(!ok&&SL[SI]===it&&!$('#semb iframe'))$('#stage').innerHTML=`<div class="big">${esc(it.note||it.title||'منشور من X')}<br><a href="${esc(it.url)}" target="_blank" rel="noopener" style="font-size:18px;color:var(--lime)">افتح المنشور في X</a></div>`});
+ $('#sbar').innerHTML=`<button class="btn" id="sPrev" aria-label="السابق">${ic('i-prev')}</button><span class="meta" style="color:#fff">${SI+1} / ${SL.length}</span><button class="btn" id="sNext" aria-label="التالي">${ic('i-next')}</button><div class="cap">${esc(it.kind==='media'?it.title:it.title||'')}${a?' · '+esc(a.ar):''}${it.kind==='media'&&it.note?' — '+esc(it.note):''}</div><button class="btn" id="sAuto">${ic('i-play2')}${sTimer?'إيقاف التشغيل التلقائي':'تشغيل تلقائي'}</button><button class="btn" id="sClose">${ic('i-close')}إغلاق</button>`};
+const sGo=d=>{SI=(SI+d+SL.length)%SL.length;sRender()};
+const openShow=id=>{SL=bView();if(!SL.length){toast('اللوحة فارغة');return}SI=Math.max(0,SL.findIndex(x=>x.id===id));show.classList.add('on');document.body.style.overflow='hidden';sRender();try{show.requestFullscreen?.().catch(()=>{})}catch(e){}};
+const closeShow=()=>{show.classList.remove('on');document.body.style.overflow='';clearInterval(sTimer);sTimer=null;$('#stage').innerHTML='';try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}};
+show.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='sPrev')sGo(-1);else if(b.id==='sNext')sGo(1);else if(b.id==='sClose')closeShow();else if(b.id==='sAuto'){if(sTimer){clearInterval(sTimer);sTimer=null}else sTimer=setInterval(()=>sGo(1),5000);sRender()}});
+document.addEventListener('keydown',e=>{if(!show.classList.contains('on'))return;if(e.key==='Escape')closeShow();else if(e.key==='ArrowLeft')sGo(1);else if(e.key==='ArrowRight')sGo(-1)});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&show.classList.contains('on'))closeShow()});
+
+/* ---------- X lists ---------- */
+let LS=store.get('lists',[]);
+const LB=store.get('lb',{});
+const listOk=u=>/^https:\/\/(www\.)?(x|twitter)\.com\/(i\/lists\/\d+|\w{1,15}\/lists\/[\w-]+)/i.test(u);
+const renderLists=()=>{$('#lout').innerHTML=LS.length?LS.map(l=>`<div class="lrow"><div class="frow"><b>${esc(l.name)}</b><span class="frow"><a class="btn sm" href="${esc(l.url)}" target="_blank" rel="noopener">${ic('i-ext')}افتح في X</a><button class="btn sm" data-ltl="${esc(l.id)}">${ic('i-play')}اعرض هنا</button><button class="btn sm" data-ldel="${esc(l.id)}" aria-label="احذف القائمة">${ic('i-trash')}</button></span></div><div class="tl" id="tl-${esc(l.id)}" hidden></div></div>`).join(''):'<div class="empty" style="margin:0">لم تضف قوائم بعد. أنشئ قائمة في X من حساب المشروع ثم الصق رابطها هنا.</div>'};
+const LBG=()=>GROUPS.filter(g=>g[0]!=='view'&&g[0]!=='fav');
+const lbList=()=>{const g=LBG().find(x=>x[0]===store.get('lbg','sa-muni'))||LBG()[0];return {g,list:A.filter(g[2]).sort((a,b)=>b.st-a.st||a.ar.localeCompare(b.ar,'ar'))}};
+const lbCount=()=>{const {g,list}=lbList();const d=new Set(LB[g[0]]||[]);const n=list.filter(a=>d.has(a.h.toLowerCase())).length;$('#lbn').textContent=`${n}/${list.length}`;$('#lbb').style.width=list.length?(n/list.length*100)+'%':'0'};
+const renderLB=()=>{const {g,list}=lbList();$('#lbg').innerHTML=LBG().map(([k,l,fn])=>`<option value="${k}"${k===g[0]?' selected':''}>${l} (${A.filter(fn).length})</option>`).join('');const d=new Set(LB[g[0]]||[]);
+ $('#lb').innerHTML=list.map(a=>{const k=a.h.toLowerCase();return `<label><input type="checkbox" data-lb="${esc(k)}"${d.has(k)?' checked':''}><span>${esc(a.ar)}</span><a href="${esc(X+a.h)}" target="_blank" rel="noopener">@${esc(a.h)}</a></label>`}).join('');lbCount()};
+$('#lbg').addEventListener('change',e=>{store.set('lbg',e.target.value);renderLB()});
+$('#lb').addEventListener('change',e=>{const c=e.target.closest('[data-lb]');if(!c)return;const {g}=lbList();const s=new Set(LB[g[0]]||[]);c.checked?s.add(c.dataset.lb):s.delete(c.dataset.lb);LB[g[0]]=[...s];store.set('lb',LB);lbCount()});
+$('#lbcopy').addEventListener('click',()=>copy(lbList().list.map(a=>'@'+a.h).join('\n')));
+$('#ladd').addEventListener('submit',e=>{e.preventDefault();const u=$('#lurl').value.trim().split('?')[0];if(!listOk(u)){toast('الصق رابط قائمة مثل https://x.com/i/lists/123');return}if(LS.some(l=>l.url===u)){toast('القائمة مضافة من قبل');return}LS.push({id:uid(),name:$('#lname').value.trim()||'قائمة '+(LS.length+1),url:u});store.set('lists',LS);$('#lurl').value='';$('#lname').value='';renderLists();toast('أضيفت القائمة')});
+$('#lout').addEventListener('click',e=>{const t=e.target.closest('[data-ltl]');if(t){const l=LS.find(x=>x.id===t.dataset.ltl);const b=$('#tl-'+CSS.escape(l.id));if(b.hidden){b.hidden=false;t.innerHTML=ic('i-close')+'إخفاء';embedTL(b,{sourceType:'url',url:toTw(l.url)},l.url)}else{b.hidden=true;b.innerHTML='';t.innerHTML=ic('i-play')+'اعرض هنا'}return}const d=e.target.closest('[data-ldel]');if(d){LS=LS.filter(x=>x.id!==d.dataset.ldel);store.set('lists',LS);renderLists();toast('حُذفت القائمة')}});
+
+/* ---------- checklist ---------- */
+const CK=['أول ثانيتين تحمل الفكرة أو الرقم الأهم','ترجمة نصية مدمجة، فأغلب المشاهدة بلا صوت','الشعار والهوية داخل منطقة آمنة لا يقصها العرض','الخط العربي مقروء على شاشة الجوال','تباين كافٍ بين النص والخلفية','نص بديل مكتوب لكل صورة','وسم الحملة الرسمي موحّد ومكتوب صحيحاً','رابط الخدمة أو رقم البلاغ واضح','لا يزيد النص على التصميم عن ثلاثة أسطر','نسخة مربعة وعمودية جاهزة لإعادة النشر','مراجعة لغوية وإملائية','توقيت النشر مناسب لذروة الجمهور'];
+let ck=new Set(store.get('ck',[]));
+const renderCk=()=>{$$('label',$('#check')).forEach(l=>l.remove());$('#check').insertAdjacentHTML('beforeend',CK.map((c,i)=>`<label><input type="checkbox" data-ck="${i}"${ck.has(i)?' checked':''}><span>${c}</span></label>`).join(''))};
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const t=e.target;
+ const op=t.closest('[data-open]');if(op){openAcct(op.dataset.open);return}
+ const fv=t.closest('[data-fav]');if(fv){toggleFav(fv.dataset.fav);return}
+ const cp=t.closest('[data-copy]');if(cp){copy(cp.dataset.copy);return}
+ const dn=t.closest('[data-done]');if(dn){markDone(dn.dataset.done);return}
+ if(t.closest('[data-close]')){t.closest('dialog')?.close();return}
+ if(t.closest('[data-reset]')){resetF();return}
+ const da=t.closest('[data-delacct]');if(da){custom=custom.filter(c=>c[0].toLowerCase()!==da.dataset.delacct.toLowerCase());store.set('custom',custom);build();dA.close();renderAll();toast('حُذف الحساب');return}
+ const sh=t.closest('[data-show]');if(sh){openShow(sh.dataset.show);return}
+ const ed=t.closest('[data-edit]');if(ed){openItem(ed.dataset.edit);return}
+});
+$$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+$('#rchips').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;F.r=b.dataset.r;F.cc='';shown=48;renderDir()});
+$('#tchips').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;F.type=F.type===b.dataset.t?'':b.dataset.t;shown=48;renderDir()});
+$('#gchips').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const g=b.dataset.g;F.tags=F.tags.includes(g)?F.tags.filter(x=>x!==g):F.tags.concat(g);shown=48;renderDir()});
+$('#cc').addEventListener('change',e=>{F.cc=e.target.value;shown=48;renderDir()});
+$('#sort').addEventListener('change',e=>{F.sort=e.target.value;renderDir()});
+let qT;$('#q').addEventListener('input',e=>{clearTimeout(qT);qT=setTimeout(()=>{F.q=e.target.value;shown=48;renderDir()},150)});
+$('#favOnly').addEventListener('click',()=>{F.fav=!F.fav;shown=48;renderDir()});
+$('#more').addEventListener('click',e=>{if(e.target.closest('#moreB')){shown+=48;renderGrid()}});
+const resetF=()=>{Object.assign(F,{r:'all',cc:'',type:'',tags:[],q:'',sort:'stars',fav:false});shown=48;renderDir()};
+$('#reset').addEventListener('click',resetF);
+$('#copyView').addEventListener('click',()=>copy(view().map(a=>'@'+a.h).join('\n')));
+$('#dailyView').addEventListener('click',()=>{D.g='view';renderCtl();renderDaily();$('#daily').scrollIntoView()});
+$('#addAcct').addEventListener('click',openAdd);$('#addAcct2').addEventListener('click',openAdd);
+svg.addEventListener('click',e=>{const g=e.target.closest('.ln');if(g){F.r=F.r===g.dataset.r?'all':g.dataset.r;F.cc='';shown=48;renderDir();$('#directory').scrollIntoView();return}if(e.target.closest('.hub'))$('#daily').scrollIntoView()});
+svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-pre]');if(!b)return;Object.assign(D,PRE[+b.dataset.pre][1]);renderCtl();renderDaily()});
+$('#ctl').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){const k=b.closest('[data-k]').dataset.k;D[k]=['p','min'].includes(k)?+b.dataset.v:b.dataset.v;renderCtl();renderDaily();return}if(e.target.closest('#dcopy')){const g=GROUPS.find(x=>x[0]===D.g);copy(A.filter(g[2]).map(a=>'@'+a.h).join('\n'))}});
+$('#ctl').addEventListener('change',e=>{if(e.target.id==='dg'){D.g=e.target.value;renderDaily()}});
+let kT;$('#ctl').addEventListener('input',e=>{if(e.target.id==='dkw'){clearTimeout(kT);kT=setTimeout(()=>{D.kw=e.target.value;renderDaily()},250)}});
+$('#slots').addEventListener('click',e=>{const b=e.target.closest('[data-lock]');if(!b)return;const k=b.dataset.lock;G.lock[k]=!G.lock[k];renderGen()});
+$('#spin').addEventListener('click',spin);
+$('#copyIdea').addEventListener('click',()=>copy(briefTxt()));
+$('#saveIdea').addEventListener('click',async()=>{await bPut({id:uid(),kind:'idea',title:'فكرة: '+gv('t'),note:briefTxt()+'.',tags:['ideaT'],t:Date.now()});await renderBoard();toast('حُفظت الفكرة في اللوحة')});
+const drop=$('#drop'),file=$('#file');
+file.addEventListener('change',()=>{addFiles([...file.files]);file.value=''});
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',e=>{const fs=[...(e.dataTransfer?.files||[])];if(fs.length){addFiles(fs);return}const tx=e.dataTransfer?.getData('text/uri-list')||e.dataTransfer?.getData('text')||'';if(tx)addLink(tx.split(/\s/)[0])});
+document.addEventListener('paste',e=>{if(e.target.closest('input,textarea'))return;const fs=[...(e.clipboardData?.files||[])];if(fs.length){addFiles(fs);return}const tx=(e.clipboardData?.getData('text')||'').trim();if(tid(tx))addLink(tx.split(/\s/)[0])});
+$('#qadd').addEventListener('submit',async e=>{e.preventDefault();if(await addLink($('#qurl').value))$('#qurl').value=''});
+$('#addLink').addEventListener('click',()=>openItem(null));
+$('#present').addEventListener('click',()=>openShow());
+$('#bchips').addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if(!b)return;BF.tag=b.dataset.bt;renderBoard()});
+let bT;$('#bq').addEventListener('input',e=>{clearTimeout(bT);bT=setTimeout(()=>{BF.q=e.target.value;renderBoard()},200)});
+$('#mason').addEventListener('mouseover',e=>{const v=e.target.closest('video');if(v)v.play().catch(()=>{})});
+$('#mason').addEventListener('mouseout',e=>{const v=e.target.closest('video');if(v)v.pause()});
+$('#check').addEventListener('change',e=>{const c=e.target.closest('[data-ck]');if(!c)return;const i=+c.dataset.ck;c.checked?ck.add(i):ck.delete(i);store.set('ck',[...ck])});
+$('#ckReset').addEventListener('click',()=>{ck=new Set();store.set('ck',[]);renderCk()});
+$('#copyCsv').addEventListener('click',()=>{const q=s=>'"'+String(s||'').replace(/"/g,'""')+'"';copy(['handle,name_ar,name_en,country,city,type,stars,tags,url'].concat(A.map(a=>[a.h,a.ar,a.en,CC[a.cc]||a.cc,a.city,TYPE[a.type],a.st,a.tags.map(t=>TAG[t]).join(' / '),X+a.h].map(q).join(','))).join('\n'))});
+const navObs=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){$$('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+en.target.id))}},{rootMargin:'-40% 0px -55% 0px'});
+['jeddah','directory','daily','topics','lists','calendar','ideas','board','specs'].forEach(id=>navObs.observe($('#'+id)));
+
+/* ---------- Jeddah hub ---------- */
+const sinceD=n=>ds(addD(today(),-n));
+const JLISTEN=[
+ ['i-trend','أقوى منشورات الأمانة هذا الشهر','من @JeddahAmanah مرتبة بالتفاعل',()=>xs(`from:JeddahAmanah filter:media -filter:replies since:${sinceD(30)}`,'top')],
+ ['i-search','ماذا يقول الناس عن الأمانة','الإشارات وذكر الأمانة، الأحدث أولاً',()=>xs('(@JeddahAmanah OR "أمانة جدة" OR "امانة جدة") -from:JeddahAmanah -filter:retweets','live')],
+ ['i-edit','ملاحظات ميدانية من السكان','حفر، تجمعات مياه، نظافة، إنارة',()=>xs('("أمانة جدة" OR @JeddahAmanah OR جدة) (حفرة OR حفر OR "تجمع مياه" OR نظافة OR إنارة OR مطب) -from:JeddahAmanah -filter:retweets','live')],
+ ['i-img','أقوى صور وفيديوهات عن جدة اليوم','من كل X، 50 إعجاباً فأكثر',()=>xs(`(جدة OR #جدة OR Jeddah) filter:media min_faves:50 since:${sinceD(1)}`,'top')],
+ ['i-play','موسم جدة وفعاليات المدينة','الأكثر تفاعلاً',()=>xs('("موسم جدة" OR #موسم_جدة OR "Jeddah Season") filter:media','top')],
+ ['i-img','جدة التاريخية والبلد','لقطات التراث والعمارة',()=>xs('("جدة التاريخية" OR #جدة_التاريخية OR "البلد جدة" OR "Historic Jeddah") filter:media min_faves:20','top')],
+ ['i-play','الواجهة البحرية والكورنيش','مشاهد البحر والممشى',()=>xs('("الواجهة البحرية" OR "كورنيش جدة" OR #كورنيش_جدة OR "Jeddah Corniche") filter:media','top')],
+ ['i-drop','طقس جدة والأمطار','متابعة لحظية وقت الحالات المطرية',()=>xs('("أمطار جدة" OR #أمطار_جدة OR "سيول جدة" OR "جدة الآن") filter:media','live')]];
+const PEERS=['jeddahamanah','amanatalriyadh','holymakkah','amanaalmadinah','easterneamana','dmunicipality','albaladiya'].filter(h=>byH(h));
+const fromQ=hs=>'('+hs.map(h=>'from:'+h).join(' OR ')+')';
+const renderJeddah=()=>{
+ $('#jlisten').innerHTML=JLISTEN.map(([i,b,s,u])=>`<a class="jlk" href="${esc(u())}" target="_blank" rel="noopener">${ic(i)}<b>${b}</b><small>${s}</small></a>`).join('');
+ $('#peers').innerHTML=PEERS.map(h=>{const a=byH(h);return `<div class="peer${h==='jeddahamanah'?' me':''}">${mono(a)}<div class="who"><button class="nm" data-open="${esc(a.h)}">${esc(a.ar)}</button><span class="meta">${esc(CC[a.cc]||a.cc)}${a.city?' · '+esc(a.city):''}</span></div><div class="pl"><a href="${esc(xs(`from:${a.h} filter:videos -filter:replies since:${sinceD(7)}`,'top'))}" target="_blank" rel="noopener">فيديو الأسبوع</a><a href="${esc(xs(`from:${a.h} filter:media -filter:replies since:${sinceD(30)}`,'top'))}" target="_blank" rel="noopener">الأقوى شهرياً</a></div></div>`}).join('');
+ const hs=PEERS.map(h=>byH(h).h);
+ $('#peerb').innerHTML=`<a class="btn sm pri" href="${esc(xs(fromQ(hs)+` filter:videos -filter:replies since:${sinceD(7)}`,'top'))}" target="_blank" rel="noopener">${ic('i-trend')}أفضل فيديو بينها هذا الأسبوع</a><button class="btn sm" id="peerCmp">${ic('i-cmp')}أضفها للمقارنة</button>`};
+const SW=[['#3F2B84','بنفسجي الأمانة'],['#314C91','أزرق داكن'],['#2174A1','أزرق البحر'],['#0AAAB7','فيروزي'],['#FFFFFF','أبيض']];
+const lum=h=>{const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0)};
+const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+const onCol=h=>ratio(h,'#ffffff')>=ratio(h,'#130d38')?'#ffffff':'#130d38';
+const renderSw=()=>{$('#sw').innerHTML=SW.map(([h,n])=>{const c=onCol(h);return `<button data-sw="${h}" style="background:${h};color:${c}" aria-label="انسخ ${n} ${h}">${n}<span>${h}</span><span>${ratio(h,c).toFixed(1)}:1</span></button>`}).join('')};
+const renderCt=()=>{const f=$('#cfg').value,b=$('#cbg').value,r=ratio(f,b);const lv=r>=7?'AAA ممتاز':r>=4.5?'AA مناسب للنص':r>=3?'مناسب للعناوين الكبيرة فقط':'غير مناسب';
+ $('#cprev').style.cssText=`background:${b};color:${f}`;$('#cprev').innerHTML=`<b>أمانة جدة</b><span>${r.toFixed(2)}:1 · ${lv}</span>`};
+
+/* ---------- municipal topics ---------- */
+const TOPICS=[
+ ['الأمطار والجاهزية','أمطار OR سيول OR تصريف OR "تجمعات المياه"','flood OR stormwater OR "heavy rain"',['#أمطار_جدة','#جاهزية','#الأرصاد'],[10,11,12,1],'لقطات الفرق الميدانية قبل الحالة المطرية وبعدها، مع خريطة بسيطة للمواقع.'],
+ ['النظافة العامة','نظافة OR "حملة نظافة" OR نفايات OR "إصحاح بيئي"','"street cleaning" OR litter OR recycling',['#مدينة_نظيفة','#جدة_أجمل'],[],'قبل وبعد في 15 ثانية، أو يوم كامل مع عامل نظافة بلقطات قريبة.'],
+ ['الحدائق والممشى','حديقة OR حدائق OR ممشى OR "مسطحات خضراء"','park OR greenway OR "urban forest"',['#حدائق_جدة','#ممشى'],[11,12,1,2,3],'تصوير علوي بطائرة مع نص قصير عن المساحة والخدمات الجديدة.'],
+ ['أنسنة المدينة','أنسنة OR "جودة الحياة" OR "المشهد الحضري" OR أرصفة','"complete streets" OR pedestrian OR placemaking',['#أنسنة_المدن','#جودة_الحياة'],[],'شارع واحد قبل التطوير وبعده من زاوية المشاة نفسها.'],
+ ['الطرق والجسور','"أعمال الطرق" OR جسر OR تحويلة OR سفلتة','roadworks OR "road closure" OR pothole',['#مشاريع_جدة','#تحويلات_مرورية'],[],'رسم تحويلة واضح بخط كبير، ومدة الأعمال، وصورة البديل.'],
+ ['الواجهات البحرية','"الواجهة البحرية" OR كورنيش OR شاطئ','waterfront OR beach OR promenade',['#الواجهة_البحرية','#كورنيش_جدة'],[11,12,1,2,3],'ساعة ذهبية، لقطة طويلة هادئة، ونص واحد فقط.'],
+ ['التراث والمناطق التاريخية','"جدة التاريخية" OR تراث OR ترميم OR "مباني تراثية"','heritage OR restoration OR "old town"',['#جدة_التاريخية','#تراثنا'],[],'تفاصيل الرواشين والأبواب بلقطات ماكرو، وصوت المكان بدل الموسيقى.'],
+ ['الرقابة والتراخيص','رقابة OR "جولات رقابية" OR مخالفات OR "رخصة بناء"','inspection OR permits OR "code enforcement"',['#بلدي','#رقابة'],[],'إنفوجرافيك أرقام الجولات، وخطوات الترخيص في ثلاث شاشات.'],
+ ['خدمات بلدي الرقمية','بلدي OR "خدمة إلكترونية" OR "منصة بلدي" OR 940','"digital services" OR "311" OR "city app"',['#بلدي','#940'],[],'تسجيل شاشة لخدمة واحدة من البداية للنهاية في أقل من 30 ثانية.'],
+ ['التشجير والاستدامة','تشجير OR "السعودية الخضراء" OR استدامة OR "إعادة التدوير"','"tree planting" OR sustainability OR "net zero"',['#السعودية_الخضراء','#تشجير'],[11,12,1,2,3],'عدّاد أشجار متحرك، ولقطة الشتلة نفسها بعد أشهر.'],
+ ['المناسبات الوطنية','"اليوم الوطني" OR "يوم التأسيس" OR "يوم العلم" OR زينة','"national day" OR celebrations OR parade',['#اليوم_الوطني','#يوم_التأسيس'],[2,3,9],'زينة الشوارع ليلاً بلقطة واحدة متحركة، وهوية المناسبة الرسمية.'],
+ ['رمضان والأعياد','رمضان OR العيد OR "زينة العيد" OR "فعاليات العيد"','Ramadan OR Eid OR "festive lights"',['#رمضان','#عيد_جدة'],[2,3,5],'إضاءة الأحياء والأسواق، ومواعيد الخدمات خلال الشهر في بطاقة واحدة.'],
+ ['السلامة والطوارئ','سلامة OR طوارئ OR "الدفاع المدني" OR إخلاء','"emergency preparedness" OR safety OR evacuation',['#سلامتك','#الدفاع_المدني'],[],'تعليمات قصيرة مرقمة بأيقونات كبيرة، ورقم البلاغ ثابت في الزاوية.'],
+ ['تطوير الأحياء','"تطوير العشوائيات" OR "تطوير الأحياء" OR "الأحياء العشوائية" OR إزالة','"urban regeneration" OR redevelopment OR "slum upgrading"',['#تطوير_جدة','#جدة_تتطور'],[],'قصة إنسانية لعائلة انتقلت، مع مخطط الحي الجديد بالأرقام.'],
+ ['المشاركة المجتمعية','تطوع OR متطوعين OR مبادرة OR "شركاء النجاح"','volunteer OR "community engagement" OR "public consultation"',['#تطوع','#شركاء_النجاح'],[12],'وجوه المتطوعين وأسماؤهم، وسؤال مفتوح يدعو السكان للمشاركة.'],
+ ['الإنجازات والأرقام','إنجاز OR "بالأرقام" OR إحصائية OR حصاد','"by the numbers" OR milestone OR "year in review"',['#حصاد_العام','#بالأرقام'],[12,1],'رقم واحد كبير لكل شاشة، وانتقالات سريعة على إيقاع ثابت.']];
+const mNow=new Date().getMonth()+1;
+const renderTopics=()=>{const L=TOPICS.map((x,i)=>({x,i,now:x[4].includes(mNow)})).sort((a,b)=>b.now-a.now||a.i-b.i);
+ $('#tgrid').innerHTML=L.map(({x,i,now})=>`<article class="topic panel"><div class="th"><h3>${x[0]}</h3>${now?'<span class="tg now">موسمي الآن</span>':''}</div><p><b>زاوية:</b> ${x[5]}</p><div class="row2">${x[3].map(h=>`<button class="tg" data-copy="${esc(h)}" title="انسخ الوسم">${esc(h)}</button>`).join('')}</div><div class="tb"><button class="btn sm pri" data-topic="${i}" data-g="sa-muni">في الأمانات</button><button class="btn sm" data-topic="${i}" data-g="gulf-muni">في الخليج</button><button class="btn sm" data-topic="${i}" data-g="world-city" data-en="1">مدن العالم</button><a class="btn sm" href="${esc(xs(`(${x[1]}) filter:videos min_faves:100 -filter:replies lang:ar`,'top'))}" target="_blank" rel="noopener">${ic('i-ext')}بحث عام</a></div></article>`).join('')};
+const useTopic=(i,g,en)=>{const x=TOPICS[i];Object.assign(D,{g,p:30,m:'videos',s:'top',min:0,kw:en?x[2]:x[1]});renderCtl();renderDaily();$('#daily').scrollIntoView();toast('حُمّل «'+x[0]+'» في جولة اليوم')};
+
+/* ---------- compare tray ---------- */
+const CMP=new Set(store.get('cmp',[]));
+GROUPS.push(['peers','جدة ونظراؤها',a=>PEERS.includes(a.h.toLowerCase())],['cmp','قائمة المقارنة',a=>CMP.has(a.h.toLowerCase())]);
+const renderTray=()=>{const L=[...CMP].map(byH).filter(Boolean);store.set('cmp',L.map(a=>a.h.toLowerCase()));
+ $('#tray').hidden=!L.length;document.body.classList.toggle('has-tray',L.length>0);
+ $$('[data-cmp]').forEach(b=>b.setAttribute('aria-pressed',CMP.has(b.dataset.cmp.toLowerCase())));
+ if(!L.length)return;
+ $('#tlogos').innerHTML=L.map(a=>`<button data-cmprm="${esc(a.h)}" title="أزل ${esc(a.ar)}" aria-label="أزل ${esc(a.ar)} من المقارنة">${mono(a)}</button>`).join('');
+ const q=fromQ(L.map(a=>a.h));
+ $('#tTop').href=xs(`${q} filter:videos -filter:replies since:${sinceD(7)}`,'top');$('#tLive').href=xs(`${q} filter:media -filter:replies`,'live')};
+const toggleCmp=h=>{const k=h.toLowerCase();if(CMP.has(k))CMP.delete(k);else{if(CMP.size>=6){toast('المقارنة تتسع لستة حسابات');return}CMP.add(k)}renderTray()};
+
+/* ---------- board colour palettes ---------- */
+const PAL=new Map();
+const palette=src=>new Promise(res=>{const im=new Image();im.onload=()=>{try{const s=48,c=document.createElement('canvas');c.width=s;c.height=s;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,s,s);const d=x.getImageData(0,0,s,s).data,b=new Map();
+ for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;const k=(d[i]>>4)<<8|(d[i+1]>>4)<<4|(d[i+2]>>4);const e=b.get(k)||[0,0,0,0];e[0]+=d[i];e[1]+=d[i+1];e[2]+=d[i+2];e[3]++;b.set(k,e)}
+ const cs=[...b.values()].sort((p,q)=>q[3]-p[3]).map(e=>[e[0]/e[3],e[1]/e[3],e[2]/e[3]]),out=[];
+ for(const c1 of cs){if(out.every(o=>Math.hypot(o[0]-c1[0],o[1]-c1[1],o[2]-c1[2])>56))out.push(c1);if(out.length===5)break}
+ res(out.map(c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')))}catch(e){res([])}};im.onerror=()=>res([]);im.src=src});
+let palBusy=false;
+const paintPal=async()=>{if(palBusy)return;palBusy=true;try{for(const img of $$('#mason img[data-show]')){const bi=img.closest('.bi');if(!bi||bi.querySelector('.pal'))continue;const id=img.dataset.show;if(!PAL.has(id))PAL.set(id,await palette(img.src));const cs=PAL.get(id);if(!cs.length||!bi.isConnected||bi.querySelector('.pal'))continue;
+ const bb=bi.querySelector('.bb');if(!bb)continue;bb.insertAdjacentHTML('afterbegin',`<div class="pal"><small>${ic('i-drop')}</small>${cs.map(h=>`<button data-copy="${h}" style="background:${h}" title="${h}" aria-label="انسخ اللون ${h}"></button>`).join('')}<button class="tg" data-copy="${cs.join(' ')}" style="flex:none;height:auto">نسخ الكل</button></div>`)}}finally{palBusy=false}};
+const palObs=new MutationObserver(()=>{clearTimeout(palObs.t);palObs.t=setTimeout(paintPal,120)});
+palObs.observe($('#mason'),{childList:true});
+
+/* ---------- wiring for the new parts ---------- */
+document.addEventListener('click',e=>{const t=e.target;
+ const cb=t.closest('[data-cmp]');if(cb){toggleCmp(cb.dataset.cmp);return}
+ const rm=t.closest('[data-cmprm]');if(rm){toggleCmp(rm.dataset.cmprm);return}
+ const tp=t.closest('[data-topic]');if(tp){useTopic(+tp.dataset.topic,tp.dataset.g,!!tp.dataset.en);return}
+ const sw=t.closest('[data-sw]');if(sw){copy(sw.dataset.sw);$('#cbg').value=sw.dataset.sw.toLowerCase();$('#cfg').value=onCol(sw.dataset.sw);renderCt();return}
+ if(t.closest('#peerCmp')){CMP.clear();PEERS.slice(0,6).forEach(h=>CMP.add(h));renderTray();toast('أُضيفت الجهات للمقارنة');return}
+});
+$('#cfg').addEventListener('input',renderCt);$('#cbg').addEventListener('input',renderCt);
+$('#tDaily').addEventListener('click',()=>{Object.assign(D,{g:'cmp',p:7,m:'media',s:'top',min:0,kw:''});renderCtl();renderDaily();$('#daily').scrollIntoView()});
+$('#tCopy').addEventListener('click',()=>copy([...CMP].map(h=>'@'+(byH(h)?.h||h)).join('\n')));
+$('#tClear').addEventListener('click',()=>{CMP.clear();renderTray()});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]')&&!document.querySelector('dialog[open]')){e.preventDefault();const q=$('#q');q.scrollIntoView({block:'center'});q.focus({preventScroll:true})}});
+renderJeddah();renderSw();renderCt();renderTopics();
+
+/* ---------- boot ---------- */
+const renderAll=()=>{renderFigs();drawMap();renderSpot();renderDir();renderCtl();renderDaily();renderCal();renderLB()};
+$('#presets').innerHTML=PRE.map(([l],i)=>`<button class="chip" data-pre="${i}">${l}</button>`).join('');
+const cnt=RK.map(r=>A.filter(a=>a.r===r).length);
+$('#about').textContent=`يضم الدليل ${A.length} حساباً: ${cnt[0]} من السعودية، و${cnt[1]} من الخليج، و${cnt[2]} من العالم العربي، و${cnt[3]} من بقية العالم. تحققنا من المعرّفات عبر المواقع الرسمية وويكي بيانات وأرشيف المصادر حتى ديسمبر 2026، وقد تغيّر بعض الجهات حساباتها أو تتوقف عن النشر؛ الحسابات المعلَّمة «تحقق» لم يُتأكد منها من مصدر رسمي.`;
+renderAll();renderGen();renderCk();renderLists();renderXState();renderTray();mapRO.observe(mapEl);
+idbOpen().then(async db=>{idb=db;items=await bAll();await seed();renderBoard()});
+}
+</script>
+</body>
+</html>

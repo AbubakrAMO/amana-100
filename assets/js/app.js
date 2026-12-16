@@ -28,6 +28,7 @@ import { inspo, archive } from './views/media.js';
 import { suggest } from './views/suggest.js';
 import { library } from './views/library.js';
 import { log } from './views/log.js';
+import { atlas } from './views/atlas.js';
 import { paintTicker } from './ticker.js';
 import { maybeTour, startTour, tourOpen } from './tour.js';
 import { siteSteps } from './tour-steps.js';
@@ -35,7 +36,7 @@ import { siteSteps } from './tour-steps.js';
 const ROUTES = {
   '': home, tasks, me, p: person, team, calendar, approvals, admin, login: loginView,
   notes: notesView, timeline, reports, present, remind, settings,
-  projects, project, mind, suggest, library, log, space, assign, inspo, archive,
+  projects, project, mind, suggest, library, log, space, assign, inspo, archive, atlas,
 };
 // main bar + «المزيد» menu (more: true). sup: supervisors only
 const NAV = [
@@ -46,6 +47,7 @@ const NAV = [
   { r: 'space', label: 'فضاء الأفكار', ico: 'orbit', priv: true },
   { r: 'assign', label: 'التوزيع', ico: 'hand', sup: true, badge: waitingCount },
   { r: 'team', label: 'الفريق', ico: 'users', also: ['p'] },
+  { r: 'atlas', label: 'أطلس الإلهام', ico: 'star' },
   { r: 'calendar', label: 'التقويم', ico: 'calendar', priv: true, more: true },
   { r: 'timeline', label: 'الخط الزمني', ico: 'gantt', priv: true, more: true },
   { r: 'approvals', label: 'الاعتمادات', ico: 'flag', priv: true, more: true },
